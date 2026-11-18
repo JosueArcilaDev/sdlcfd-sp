@@ -114,7 +114,9 @@ export async function registrarPago(db: Db, actor: Actor, input: PagoInput): Pro
     if (r.sobrante > 0) {
       throw new ErrorNegocio(`El pago supera lo que se debe (${cop(d.monto - r.sobrante)}). Registre el excedente como abono extra.`);
     }
-    const tipo = r.detalle.every((x) => x.startsWith("Inicial")) ? "inicial" : "cuota";
+    // "inicial" solo si todas las cuotas tocadas (abono o mora) son de la inicial; un pago solo de mora es "cuota".
+    const tocadas = r.cuotas.filter((c, k) => c.pagado !== cuotas[k].pagado || c.moraPagada !== cuotas[k].moraPagada);
+    const tipo = tocadas.length > 0 && tocadas.every((c) => c.tipo === "inicial") ? "inicial" : "cuota";
     const aplicadoA = [r.mora ? "Intereses de mora" : "", ...r.detalle].filter(Boolean).join(", ");
     const resultado = await insertarPago(tx, actor, d, { tipo, aplicadoA }, desglosarAplicacion(cuotas, r.cuotas));
     const estadoVenta = await actualizarEstadoVenta(tx, d.ventaId, r.cuotas, d.fecha);

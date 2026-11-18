@@ -54,6 +54,16 @@ describe("registrarPago", () => {
     expect(b).toEqual([expect.objectContaining({ entidad: "pago", entidadId: r.pagoId, usuarioId: "cartera-c" })]);
   });
 
+  it("pago solo de mora (menor que la mora causada) → tipo cuota, no inicial", async () => {
+    const { db, ventaId } = await montar();
+    const r = await registrarPago(db, cartera, { ...pagoBase(ventaId, "2024-12-11"), monto: 10_000, claveIdempotencia: uuid() });
+    const [p] = await db.select().from(pago).where(eq(pago.id, r.pagoId));
+    expect(p.tipo).toBe("cuota");
+    expect(p.aplicadoA).toContain("Intereses de mora");
+    const aps = await db.select().from(aplicacion).where(eq(aplicacion.pagoId, r.pagoId));
+    expect(aps.map((a) => [a.cuotaEtiqueta, a.concepto, a.valor])).toEqual([["1", "mora", 10_000]]);
+  });
+
   it("doble clic: misma clave → un solo pago y un solo recibo", async () => {
     const { db, ventaId } = await montar();
     const pagosAntes = (await db.select().from(pago).where(eq(pago.ventaId, ventaId))).length;
