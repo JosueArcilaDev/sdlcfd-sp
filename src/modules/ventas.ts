@@ -81,7 +81,7 @@ export async function crearVenta(db: Db, actor: Actor, input: CrearVentaInput): 
       }
 
       const cuotas: Cuota[] = [...p.iniciales, ...p.plan];
-      const planVersionId = await crearVersion(
+      await crearVersion(
         tx,
         v.id,
         {
@@ -104,7 +104,7 @@ export async function crearVenta(db: Db, actor: Actor, input: CrearVentaInput): 
           .insert(pago)
           .values({
             ventaId: v.id, recibo, fecha: d.hoy, medio: d.medio, origen: "manual", estado: "vigente",
-            planVersionId, claveIdempotencia: randomUUID(), creadoPor: actor.usuarioId, ...datos,
+            claveIdempotencia: randomUUID(), creadoPor: actor.usuarioId, ...datos,
           })
           .returning({ id: pago.id });
         if (aps.length) await tx.insert(aplicacion).values(aps.map((a) => ({ ...a, pagoId: pg.id, ventaId: v.id })));

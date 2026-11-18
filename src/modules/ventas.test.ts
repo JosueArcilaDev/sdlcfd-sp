@@ -43,6 +43,8 @@ describe("crearVenta", () => {
       ["RC-2002", "inicial", 15_000_000, "Inicial 1"],
     ]);
     expect(pagos.every((p) => p.estado === "vigente" && p.origen === "manual" && p.creadoPor === "asesor-a" && p.fecha === HOY && p.medio === "efectivo")).toBe(true);
+    // plan_version_id solo marca la versión que creó un pago (abono extra); los de la firma no crean versión.
+    expect(pagos.map((p) => p.planVersionId)).toEqual([null, null]);
 
     const aps = await db.select().from(aplicacion).where(eq(aplicacion.ventaId, ventaId));
     expect(aps).toHaveLength(2);
