@@ -1,0 +1,66 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { cop, num } from "@/lib/format";
+import { useStore } from "@/lib/store";
+import { PROYECTO } from "@/config/empresa";
+import type { EstadoLote } from "@/lib/types";
+import { BadgeLote, Card, PageHeader, inputCls } from "@/components/ui";
+
+export default function Lotes() {
+  const s = useStore();
+  const [estado, setEstado] = useState<EstadoLote | "">("");
+  const [mz, setMz] = useState("");
+  const manzanas = [...new Set(s.lotes.map((l) => l.manzana))];
+  const filas = s.lotes.filter((l) => (!estado || s.estadoLote(l) === estado) && (!mz || l.manzana === mz));
+
+  return (
+    <>
+      <PageHeader title="Lotes" subtitle={`${PROYECTO.nombre} · ${s.lotes.length} lotes · matrícula global ${PROYECTO.matriculaGlobal}`} />
+      <Card>
+        <div className="mb-4 flex flex-wrap gap-3">
+          <select className={`${inputCls} max-w-48`} value={mz} onChange={(e) => setMz(e.target.value)}>
+            <option value="">Todas las manzanas</option>
+            {manzanas.map((m) => <option key={m} value={m}>Manzana {m}</option>)}
+          </select>
+          <select className={`${inputCls} max-w-48`} value={estado} onChange={(e) => setEstado(e.target.value as EstadoLote | "")}>
+            <option value="">Todos los estados</option>
+            {["disponible", "separado", "vendido", "bloqueado"].map((e) => <option key={e} value={e} className="capitalize">{e}</option>)}
+          </select>
+          <span className="self-center text-sm text-black/50">{filas.length} lotes</span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="num w-full min-w-[760px] text-sm">
+            <thead className="text-left text-xs text-black/50">
+              <tr className="border-b border-black/8">
+                <th className="py-2">Lote</th><th>Manzana</th><th className="text-right">Área</th><th className="text-right">Medidas</th><th>Tipo</th><th className="pl-4">Matrícula</th><th className="text-right">Valor</th><th className="pl-4">Estado</th><th>Comprador</th><th />
+              </tr>
+            </thead>
+            <tbody>
+              {filas.map((l) => {
+                const v = s.ventaPorLote.get(l.id);
+                const sep = s.sepPorLote.get(l.id);
+                const cli = v ? s.cliente(v.clienteId) : sep ? s.cliente(sep.clienteId) : null;
+                return (
+                  <tr key={l.id} className="border-b border-black/5 hover:bg-brand-50/50">
+                    <td className="py-2.5"><Link href={`/mapa?lote=${l.id}`} className="font-semibold text-brand-700 hover:underline">{l.id}</Link></td>
+                    <td>{l.manzana}</td>
+                    <td className="text-right">{num(l.area)} m²</td>
+                    <td className="text-right">{l.frente} × {l.fondo} m</td>
+                    <td>{l.esquinero ? "Esquinero" : "Medianero"}</td>
+                    <td className="pl-4 text-black/55">{l.matricula}</td>
+                    <td className="text-right font-semibold">{cop(l.precio)}</td>
+                    <td className="pl-4"><BadgeLote estado={s.estadoLote(l)} /></td>
+                    <td>{cli ? (v ? <Link href={`/ventas/${v.id}`} className="hover:underline">{cli.nombre}</Link> : cli.nombre) : <span className="text-black/30">—</span>}</td>
+                    <td className="text-right"><Link href={`/lotes/${l.id}/ficha`} className="text-xs font-semibold text-brand-700 hover:underline">Ficha</Link></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </>
+  );
+}

@@ -1,0 +1,192 @@
+"use client";
+
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useMemo, useState } from "react";
+import { CONDICIONES } from "@/config/empresa";
+import { addDays } from "@/lib/finance";
+import { cop, fecha, num, parseMonto } from "@/lib/format";
+import { HOY, useStore } from "@/lib/store";
+import type { EstadoLote } from "@/lib/types";
+import { planoSvg } from "@/mocks/plano";
+import { Leyenda, Plano } from "@/components/Plano";
+import { BadgeCartera, BadgeLote, Button, Card, Field, Modal, PageHeader, inputCls } from "@/components/ui";
+
+const SVG_EJEMPLO = planoSvg();
+const ESTADOS: EstadoLote[] = ["disponible", "separado", "vendido", "bloqueado"];
+
+export default function MapaPage() {
+  return (
+    <Suspense>
+      <Mapa />
+    </Suspense>
+  );
+}
+
+function Mapa() {
+  const s = useStore();
+  const params = useSearchParams();
+  const [sel, setSel] = useState<string | null>(params.get("lote"));
+  const [hover, setHover] = useState<string | null>(null);
+  const [filtro, setFiltro] = useState<Set<EstadoLote>>(new Set(ESTADOS));
+  const [svg, setSvg] = useState(SVG_EJEMPLO);
+  const [archivo, setArchivo] = useState<string | null>(null);
+  const [separar, setSeparar] = useState(false);
+
+  const lotesPorId = useMemo(() => new Map(s.lotes.map((l) => [l.id, l])), [s.lotes]);
+  const estadoDe = useCallback((id: string) => { const l = lotesPorId.get(id); return l && s.estadoLote(l); }, [lotesPorId, s]);
+  const visible = useCallback((id: string) => { const e = estadoDe(id); return !!e && filtro.has(e); }, [estadoDe, filtro]);
+
+  const conteo = useMemo(() => {
+    const c: Record<EstadoLote, number> = { disponible: 0, separado: 0, vendido: 0, bloqueado: 0 };
+    s.lotes.forEach((l) => c[s.estadoLote(l)]++);
+    return c;
+  }, [s]);
+
+  const mostrar = hover ?? sel;
+  const lote = mostrar ? lotesPorId.get(mostrar) : undefined;
+
+  const descargarEjemplo = () => {
+    const url = URL.createObjectURL(new Blob([SVG_EJEMPLO], { type: "image/svg+xml" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "plano-alejandria-ejemplo.svg";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <>
+      <PageHeader
+        title="Mapa de lotes · Urbanización Alejandría"
+        subtitle="Pasa el mouse o haz clic en un lote para ver su ficha, venderlo o separarlo."
+        actions={
+          <>
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-black/12 bg-white px-4 py-2 text-sm font-semibold hover:bg-black/3">
+              Cargar plano SVG (CAD)
+              <input type="file" accept=".svg,image/svg+xml" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) { setSvg(await f.text()); setArchivo(f.name); } }} />
+            </label>
+            <Button variant="ghost" onClick={descargarEjemplo}>Descargar SVG de ejemplo</Button>
+          </>
+        }
+      />
+
+      {archivo && (
+        <div className="mb-4 flex items-center justify-between rounded-lg bg-blue-50 px-4 py-2 text-sm text-blue-900">
+          <span>Mostrando <b>{archivo}</b>. Se colorean las figuras cuyo id es un código de lote (ej. <code>G-07</code>).</span>
+          <button className="font-semibold underline" onClick={() => { setSvg(SVG_EJEMPLO); setArchivo(null); }}>Volver al de ejemplo</button>
+        </div>
+      )}
+
+      <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
+        <Card>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            {ESTADOS.map((e) => {
+              const on = filtro.has(e);
+              return (
+                <button key={e} onClick={() => setFiltro((f) => { const n = new Set(f); if (on) n.delete(e); else n.add(e); return n; })} className={`rounded-full border px-3 py-1 text-xs font-semibold capitalize transition ${on ? "border-black/15 bg-white" : "border-transparent bg-black/5 text-black/35 line-through"}`}>
+                  {e}
+                </button>
+              );
+            })}
+            <div className="ml-auto"><Leyenda conteo={conteo} /></div>
+          </div>
+          <Plano svg={svg} estadoDe={estadoDe} seleccionado={sel} visible={visible} onSelect={setSel} onHover={setHover} />
+        </Card>
+
+        <Card title={lote ? `Lote ${lote.numero} · Manzana ${lote.manzana}` : "Detalle del lote"}>
+          {!lote ? <p className="text-sm text-black/50">Selecciona un lote en el plano.</p> : <DetalleLote id={lote.id} onSeparar={() => setSeparar(true)} />}
+        </Card>
+      </div>
+
+      {sel && <SepararModal open={separar} loteId={sel} onClose={() => setSeparar(false)} />}
+    </>
+  );
+}
+
+function DetalleLote({ id, onSeparar }: { id: string; onSeparar: () => void }) {
+  const s = useStore();
+  const lote = s.lote(id);
+  const estado = s.estadoLote(lote);
+  const venta = s.ventaPorLote.get(id);
+  const sep = s.sepPorLote.get(id);
+  const r = venta && s.resumenVenta(venta);
+
+  return (
+    <div className="space-y-4 text-sm">
+      <div className="flex items-center justify-between">
+        <span className="text-black/55">{lote.esquinero ? "Esquinero" : "Medianero"} · {lote.matricula}</span>
+        <BadgeLote estado={estado} />
+      </div>
+      <dl className="grid grid-cols-3 gap-2">
+        <div className="rounded-lg bg-black/4 p-2.5"><dt className="text-xs text-black/50">Área</dt><dd className="num font-bold">{num(lote.area)} m²</dd></div>
+        <div className="rounded-lg bg-black/4 p-2.5"><dt className="text-xs text-black/50">Norte / Sur</dt><dd className="num font-bold">{lote.frente} m</dd></div>
+        <div className="rounded-lg bg-black/4 p-2.5"><dt className="text-xs text-black/50">Or. / Occ.</dt><dd className="num font-bold">{lote.fondo} m</dd></div>
+        <div className="col-span-3 rounded-lg bg-brand-50 p-3"><dt className="text-xs text-brand-700">Valor del lote</dt><dd className="num text-xl font-extrabold text-brand-700">{cop(lote.precio)}</dd></div>
+      </dl>
+      <div className="rounded-lg border border-black/8 p-3 text-xs leading-5">
+        <div className="mb-1 font-semibold text-black/60">Linderos</div>
+        <div><b>Norte:</b> {lote.linderos.norte}</div>
+        <div><b>Sur:</b> {lote.linderos.sur}</div>
+        <div><b>Oriente:</b> {lote.linderos.oriente}</div>
+        <div><b>Occidente:</b> {lote.linderos.occidente}</div>
+      </div>
+      <Link href={`/lotes/${id}/ficha`} className="block rounded-lg border border-black/12 py-2 text-center font-semibold hover:bg-black/3">Ver ficha técnica del lote</Link>
+
+      {venta && r && (
+        <div className="space-y-2 rounded-lg border border-black/8 p-3">
+          <div className="flex items-center justify-between"><span className="text-black/55">Comprador</span><b className="text-right">{s.cliente(venta.clienteId).nombre}</b></div>
+          <div className="flex items-center justify-between"><span className="text-black/55">Saldo del precio</span><b className="num">{cop(r.saldoCapital)}</b></div>
+          <div className="flex items-center justify-between"><span className="text-black/55">Cartera</span>{r.saldoCapital === 0 ? <b className="text-emerald-700">Pagado</b> : <BadgeCartera diasMora={r.diasMora} />}</div>
+          <Link href={`/ventas/${venta.id}`} className="mt-2 block rounded-lg bg-ink py-2 text-center font-semibold text-white hover:bg-black">Ver promesa {venta.codigo}</Link>
+        </div>
+      )}
+
+      {sep && (
+        <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
+          <div className="flex justify-between"><span className="text-black/55">Separado por</span><b>{s.cliente(sep.clienteId).nombre}</b></div>
+          <div className="flex justify-between"><span className="text-black/55">Valor separación</span><b className="num">{cop(sep.valor)}</b></div>
+          <div className="flex justify-between"><span className="text-black/55">Vence</span><b className={sep.vence < addDays(HOY, 5) ? "text-red-700" : ""}>{fecha(sep.vence)}</b></div>
+          <div className="flex gap-2 pt-1">
+            <Link href={`/ventas/nueva?lote=${id}&cliente=${sep.clienteId}`} className="flex-1 rounded-lg bg-brand-500 py-2 text-center font-semibold text-white hover:bg-brand-600">Firmar promesa</Link>
+            <Button variant="secondary" onClick={() => s.dispatch({ type: "liberar", loteId: id })}>Liberar</Button>
+          </div>
+        </div>
+      )}
+
+      {estado === "disponible" && (
+        <div className="flex gap-2">
+          <Link href={`/ventas/nueva?lote=${id}`} className="flex-1 rounded-lg bg-brand-500 py-2 text-center font-semibold text-white hover:bg-brand-600">Vender</Link>
+          <Button variant="secondary" className="flex-1" onClick={onSeparar}>Separar</Button>
+        </div>
+      )}
+      {estado === "bloqueado" && <p className="rounded-lg bg-black/4 p-3 text-black/60">Lote bloqueado por gerencia (no disponible para la venta).</p>}
+    </div>
+  );
+}
+
+function SepararModal({ open, loteId, onClose }: { open: boolean; loteId: string; onClose: () => void }) {
+  const s = useStore();
+  const [cliente, setCliente] = useState(s.clientes[0].id);
+  const [valor, setValor] = useState("2.000.000");
+  const [dias, setDias] = useState(CONDICIONES.diasSeparacion);
+  return (
+    <Modal open={open} onClose={onClose} title={`Separar lote ${loteId}`}>
+      <div className="space-y-4">
+        <Field label="Cliente">
+          <select className={inputCls} value={cliente} onChange={(e) => setCliente(e.target.value)}>
+            {s.clientes.map((c) => <option key={c.id} value={c.id}>{c.nombre} · CC {c.documento}</option>)}
+          </select>
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Valor de separación"><input className={inputCls} value={valor} onChange={(e) => setValor(e.target.value)} /></Field>
+          <Field label="Días de vigencia"><input type="number" className={inputCls} value={dias} onChange={(e) => setDias(Number(e.target.value))} /></Field>
+        </div>
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>Cancelar</Button>
+          <Button onClick={() => { s.dispatch({ type: "separar", separacion: { loteId, clienteId: cliente, fecha: HOY, valor: parseMonto(valor), vence: addDays(HOY, dias) } }); onClose(); }}>Separar lote</Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}

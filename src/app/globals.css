@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+/* Identidad de Constructora e Inmobiliaria Gemma: negro + naranja del logo (#EE733A) */
+@theme {
+  --font-sans: "Calibri", "Carlito", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --color-brand-50: #fdf3ed;
+  --color-brand-100: #fbe1d2;
+  --color-brand-200: #f6c2a4;
+  --color-brand-500: #ee733a;
+  --color-brand-600: #dc6127;
+  --color-brand-700: #b54d1d;
+  --color-ink: #1d1d1b;
+  --color-disponible: #3f9a5c;
+  --color-separado: #e7b62f;
+  --color-vendido: #5a6a82;
+  --color-bloqueado: #a3a8ae;
+}
+
+body {
+  background: #f4f3f1;
+  color: var(--color-ink);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- plano SVG: los colores salen del estado de cada lote ---- */
+.plano svg { width: 100%; height: auto; display: block; }
+.plano .fondo { fill: #eef0ea; }
+.plano .via { fill: #d8d9d4; }
+.plano .via-lbl { font-size: 11px; fill: #7a7d78; letter-spacing: 3px; font-weight: 700; text-anchor: middle; }
+.plano .verde { fill: #bfdcb2; }
+.plano .arbol { fill: #7fb56f; stroke: #5f9a51; stroke-width: 1.5; }
+.plano .verde-lbl { font-size: 12px; fill: #4c7a45; text-anchor: middle; font-weight: 700; letter-spacing: 1px; }
+.plano .mz-tag circle { fill: #fff; stroke: var(--color-ink); stroke-width: 2; }
+.plano .mz-tag text { font-size: 15px; font-weight: 800; text-anchor: middle; fill: var(--color-ink); }
+.plano .norte { font-size: 13px; font-weight: 800; text-anchor: end; fill: var(--color-ink); }
+.plano .lbl { font-size: 11px; fill: #fff; text-anchor: middle; font-weight: 700; }
+.plano .lote { stroke: #fff; stroke-width: 1.5; cursor: pointer; transition: opacity .15s, filter .15s; }
+.plano .lote:hover { filter: brightness(1.15); }
+.plano .lote[data-estado="disponible"] { fill: var(--color-disponible); }
+.plano .lote[data-estado="separado"] { fill: var(--color-separado); }
+.plano .lote[data-estado="vendido"] { fill: var(--color-vendido); }
+.plano .lote[data-estado="bloqueado"] { fill: var(--color-bloqueado); }
+.plano .lote[data-oculto="1"] { opacity: .15; }
+.plano .lote[data-sel="1"] { stroke: var(--color-brand-500); stroke-width: 4; }
+
+/* ---- documentos imprimibles (promesa, recibo, ficha, tabla) ---- */
+.doc { background: #fff; color: #000; font-family: "Calibri", "Carlito", Arial, sans-serif; }
+.doc table.grid-doc { border-collapse: collapse; width: 100%; }
+.doc table.grid-doc td, .doc table.grid-doc th { border: 1px solid #000; padding: 4px 6px; vertical-align: top; }
+.doc .xl { border-collapse: collapse; width: 100%; font-size: 11px; }
+.doc .xl td, .doc .xl th { border: 1px solid #9a9a9a; padding: 2px 6px; white-space: nowrap; }
+.doc .xl thead th { background: #ececec; font-weight: 700; }
+
+@media print {
+  @page { size: letter; margin: 14mm; }
+  body { background: #fff; }
+  .no-print { display: none !important; }
+  .print-reset { padding: 0 !important; margin: 0 !important; max-width: none !important; box-shadow: none !important; border: 0 !important; }
+  .page-break { break-before: page; }
+}
