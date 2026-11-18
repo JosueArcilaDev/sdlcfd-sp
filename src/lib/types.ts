@@ -89,3 +89,18 @@ export interface Venta {
   pagos: Pago[];
   eventos: EventoVenta[];
 }
+
+export interface NuevaVentaInput {
+  clienteId: string;
+  loteIds: string[]; // códigos de lote del proyecto, p. ej. "R-16"
+  precio: number;
+  descuento: number;
+  modelo: Modelo;
+  iniciales: { valor: number; fecha: string }[];
+  tasaMensual: number;
+  plazo: number;
+  cuotaFija?: number;
+  fechaDesembolso: string;
+  gastosAdmin: number;
+  medio: MedioPago;
+}

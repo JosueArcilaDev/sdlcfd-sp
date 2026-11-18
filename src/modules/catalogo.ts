@@ -8,7 +8,7 @@ import { conAuditoria, ErrorNegocio, NoEncontrado, SinPermiso, type Actor } from
 import { exigir } from "./permisos";
 
 /** Valida con Zod y convierte el ZodError en un ErrorNegocio legible. */
-function validar<T>(schema: z.ZodType<T>, input: unknown): T {
+export function validar<T>(schema: z.ZodType<T>, input: unknown): T {
   const r = schema.safeParse(input);
   if (!r.success) {
     const detalle = r.error.issues.map((i) => `${i.path.join(".") || "entrada"}: ${i.message}`).join("; ");
@@ -145,6 +145,14 @@ export function esViolacionUnica(e: unknown): boolean {
   return !!err && (err.code === "23505" || (!!err.cause && esViolacionUnica(err.cause)));
 }
 
+/** Nombre de la restricción violada (23505), buscando también en `cause`; undefined si no aplica. */
+export function restriccionViolada(e: unknown): string | undefined {
+  const err = e as { code?: string; constraint?: string; cause?: unknown } | null;
+  if (!err) return undefined;
+  if (err.code === "23505") return err.constraint;
+  return err.cause ? restriccionViolada(err.cause) : undefined;
+}
+
 export async function crearCliente(db: Db, actor: Actor, input: Omit<Cliente, "id">): Promise<{ id: string }> {
   exigir(actor, "cliente.crear");
   const datos = validar(ClienteSchema, input);
@@ -170,8 +178,9 @@ const SeparacionSchema = z.object({
 });
 export type SeparacionInput = z.infer<typeof SeparacionSchema>;
 
-async function buscarLote(tx: Db, proyectoId: string, codigo: string) {
-  const [l] = await tx.select().from(lote).where(and(eq(lote.proyectoId, proyectoId), eq(lote.codigo, codigo)));
+/** Busca el lote y lo bloquea (`FOR UPDATE`) hasta el fin de la transacción: serializa separar/vender. */
+export async function buscarLote(tx: Db, proyectoId: string, codigo: string) {
+  const [l] = await tx.select().from(lote).where(and(eq(lote.proyectoId, proyectoId), eq(lote.codigo, codigo))).for("update");
   if (!l) throw new NoEncontrado(`Lote ${codigo} no encontrado`);
   return l;
 }

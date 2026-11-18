@@ -7,8 +7,11 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from "react";
 import * as data from "@/mocks/data";
 import { CONDICIONES } from "@/config/empresa";
-import { abonoExtra, aplicarPago, cuotasIniciales, refinanciar, resumen, tablaAmortizacion, type Cuota, type Modelo, type RefinanciacionInput } from "@/lib/finance";
-import type { Cliente, EstadoLote, Lote, MedioPago, Pago, Separacion, Venta } from "@/lib/types";
+import { abonoExtra, aplicarPago, refinanciar, resumen, type Cuota, type RefinanciacionInput } from "@/lib/finance";
+import { construirPlan } from "@/lib/finance/construir-plan";
+import type { Cliente, EstadoLote, Lote, MedioPago, NuevaVentaInput, Pago, Separacion, Venta } from "@/lib/types";
+
+export type { NuevaVentaInput };
 
 export const HOY = data.HOY;
 export const TASA_MORA = CONDICIONES.tasaMoraMensual;
@@ -19,21 +22,6 @@ interface State {
   ventas: Venta[];
   separaciones: Separacion[];
   recibo: number;
-}
-
-export interface NuevaVentaInput {
-  clienteId: string;
-  loteIds: string[];
-  precio: number;
-  descuento: number;
-  modelo: Modelo;
-  iniciales: { valor: number; fecha: string }[];
-  tasaMensual: number;
-  plazo: number;
-  cuotaFija?: number;
-  fechaDesembolso: string;
-  gastosAdmin: number;
-  medio: MedioPago;
 }
 
 type Action =
@@ -47,15 +35,7 @@ type Action =
 
 export const cuotasDe = (v: Venta): Cuota[] => [...v.iniciales, ...v.plan];
 
-/** Construye las cuotas (iniciales + tabla) de una venta nueva. Se usa también para la vista previa. */
-export function construirPlan(i: Omit<NuevaVentaInput, "clienteId" | "loteIds" | "medio" | "gastosAdmin">) {
-  const iniciales = cuotasIniciales(i.iniciales.filter((x) => x.valor > 0));
-  const totalInicial = iniciales.reduce((a, c) => a + c.valor, 0);
-  const montoCredito = Math.max(0, i.precio - i.descuento - totalInicial);
-  const tasa = i.modelo === "credito" ? i.tasaMensual : 0;
-  const plan = i.modelo === "contado" || montoCredito === 0 ? [] : tablaAmortizacion({ monto: montoCredito, tasaMensual: tasa, plazo: i.plazo, cuotaFija: i.cuotaFija, fechaDesembolso: i.fechaDesembolso });
-  return { iniciales, plan, totalInicial, montoCredito, tasa, cuotaFija: plan[0] ? plan[0].interes + plan[0].capital : 0 };
-}
+export { construirPlan };
 
 function reducer(state: State, action: Action): State {
   let recibo = state.recibo;
