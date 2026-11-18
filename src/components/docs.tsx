@@ -6,11 +6,10 @@
  */
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { CONDICIONES, EMPRESA, PROYECTO, URBANISMO, ocultarSensibles } from "@/config/empresa";
 import { CLAUSULAS_SECCION_II } from "@/config/promesa-clausulas";
 import { numeroALetras, tasaEA, total, type Cuota } from "@/lib/finance";
 import { MODELO_LABEL, cop, fechaContrato, num, partesFecha, pct } from "@/lib/format";
-import { describeLotes } from "@/lib/store";
+import { describeLotes, useStore } from "@/lib/store";
 import type { Cliente, Lote, Pago, Venta } from "@/lib/types";
 import { figuras, LOTE_H, LOTE_W, MANZANAS } from "@/mocks/plano";
 
@@ -57,12 +56,13 @@ function TablaComprador({ c }: { c?: Cliente }) {
 }
 
 function FirmaVendedor() {
+  const { empresa } = useStore();
   return (
     <div className="mx-auto mt-14 flex max-w-md items-end gap-4">
       <div className="flex-1 text-center">
-        <div className="border-t border-black pt-1 font-bold">{EMPRESA.representanteLegal}</div>
-        <div>C.C. No. {EMPRESA.cedulaRepresentante}</div>
-        <div>{EMPRESA.razonSocial.replace(/\.$/, "")}</div>
+        <div className="border-t border-black pt-1 font-bold">{empresa.representanteLegal}</div>
+        <div>C.C. No. {empresa.cedulaRepresentante}</div>
+        <div>{empresa.razonSocial.replace(/\.$/, "")}</div>
       </div>
       <div className="h-20 w-16 border border-black text-center text-[10px] text-black/50">huella</div>
     </div>
@@ -89,35 +89,42 @@ export function tituloRecibo(p: Pago) {
   if (p.tipo === "inicial") return "CUOTA INICIAL";
   if (p.tipo === "abono_extra") return "ABONO EXTRA A CAPITAL";
   if (p.tipo === "gastos_admin") return "GASTOS ADMINISTRATIVOS";
+  if (p.tipo === "reverso") return `REVERSO DEL RECIBO ${p.recibo.replace(/-R$/, "")}`;
   const cuotas = p.aplicadoA.split(", ").filter((x) => x.startsWith("Cuota")).map((x) => x.replace("Cuota ", ""));
   return `ABONO (CUOTA${cuotas.length > 1 ? "S" : ""} ${cuotas.join(", ")})`;
 }
 
 export function ReciboDoc({ venta, pago, cliente }: { venta: Venta; pago: Pago; cliente: Cliente }) {
+  const { empresa, proyecto } = useStore();
   const lotes = venta.loteIds.map((id) => id.split("-"));
   const correspondiente = lotes.length === 1 ? `al lote ${Number(lotes[0][1])} de la manzana ${lotes[0][0]}` : `a los lotes ${lotes.map((l) => Number(l[1])).join(" y ")} de la manzana ${lotes[0][0]}`;
   const senor = cliente.genero === "F" ? "de la señora" : "del señor";
   const identificado = cliente.genero === "F" ? "identificada" : "identificado";
   const concepto = pago.tipo === "gastos_admin" ? ", por concepto de gastos administrativos" : pago.tipo === "abono_extra" ? ", como abono extra a capital" : "";
   return (
-    <>
+    <div className="relative">
+      {pago.estado === "reversado" && (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center" aria-label="Recibo anulado">
+          <span className="-rotate-[20deg] rounded-xl border-8 border-red-600/70 px-10 py-3 text-7xl font-black tracking-widest text-red-600/70">ANULADO</span>
+        </div>
+      )}
       <div className="flex justify-end text-right text-[11px] leading-tight">
         <div className="border-r border-black pr-2">
           Contrato Promesa de Compraventa<br />
-          <b>{PROYECTO.nombre}</b><br />
+          <b>{proyecto.nombre}</b><br />
           {describeLotes(venta.loteIds).replace("Lote ", "Lote No. ")}
         </div>
         <div className="pl-2">Recibo<br /><b>{pago.recibo}</b></div>
       </div>
       <Rule />
       <div className="text-center font-bold leading-snug">
-        {tituloRecibo(pago)}<br />CONTRATO DE PROMESA DE COMPRAVENTA<br />{PROYECTO.nombreDocs}
+        {tituloRecibo(pago)}<br />CONTRATO DE PROMESA DE COMPRAVENTA<br />{proyecto.nombreDocs}
       </div>
       <Rule />
       <p className="mt-4 font-bold">
-        1.LOS PROMETIENTES VENDEDORES: {EMPRESA.razonSocial} identificada con Nit.{EMPRESA.nit}, quien actúa como DESARROLLADORA, CONSTRUCTORA Y OFERENTE del proyecto URBANIZACION ALEJANDRIA y apoderada especial de los propietarios del terreno:
+        1.LOS PROMETIENTES VENDEDORES: {empresa.razonSocial} identificada con Nit.{empresa.nit}, quien actúa como DESARROLLADORA, CONSTRUCTORA Y OFERENTE del proyecto URBANIZACION ALEJANDRIA y apoderada especial de los propietarios del terreno:
       </p>
-      <p className="mt-3"><b>{EMPRESA.representanteLegal}</b> identificado con Cédula de Ciudadanía <b>No. {EMPRESA.cedulaRepresentante} de {EMPRESA.cedulaRepresentanteExpedida}.</b></p>
+      <p className="mt-3"><b>{empresa.representanteLegal}</b> identificado con Cédula de Ciudadanía <b>No. {empresa.cedulaRepresentante} de {empresa.cedulaRepresentanteExpedida}.</b></p>
       <p className="mt-3 font-bold">1.2. EL (LA-LOS) PROMETIENTE (S) COMPRADOR (A-ES):</p>
       <TablaComprador c={cliente} />
       <p className="mt-4">
@@ -133,12 +140,12 @@ export function ReciboDoc({ venta, pago, cliente }: { venta: Venta; pago: Pago; 
           </tbody>
         </table>
       ) : null}
-      <p className="mt-6 text-center text-[12px]">Para constancia de lo anterior, se firma en el municipio de {EMPRESA.ciudadFirma} en dos ejemplares de igual tenor, a los</p>
+      <p className="mt-6 text-center text-[12px]">Para constancia de lo anterior, se firma en el municipio de {empresa.ciudadFirma} en dos ejemplares de igual tenor, a los</p>
       <DiaMesAnio iso={pago.fecha} />
       <p className="mt-6 text-center font-bold">LOS PROMETIENTES VENDEDORES</p>
       <FirmaVendedor />
       <Rule />
-    </>
+    </div>
   );
 }
 
@@ -172,6 +179,7 @@ function FormaDePago({ cuotas }: { cuotas: Cuota[] }) {
 }
 
 export function PromesaDoc({ venta, cliente, lotes }: { venta: Venta; cliente: Cliente; lotes: Lote[] }) {
+  const { empresa, proyecto, condiciones } = useStore();
   const area = lotes.reduce((a, l) => a + l.area, 0);
   const cuotas = [...venta.iniciales, ...venta.plan];
   const l0 = lotes[0];
@@ -179,7 +187,7 @@ export function PromesaDoc({ venta, cliente, lotes }: { venta: Venta; cliente: C
     <>
       <div className="flex justify-center"><Logo /></div>
       <Rule />
-      <div className="text-center text-[15px] font-bold leading-snug">CONTRATO DE PROMESA DE COMPRAVENTA<br />{PROYECTO.nombreDocs}</div>
+      <div className="text-center text-[15px] font-bold leading-snug">CONTRATO DE PROMESA DE COMPRAVENTA<br />{proyecto.nombreDocs}</div>
       <Rule />
       <p>La presente promesa de compraventa comprende dos secciones, a saber:</p>
       <ul className="ml-8 list-disc"><li>SECCIÓN I: TERMINOS GENERALES DEL CONTRATO</li><li>SECCIÓN II: DESARROLLO DEL CONTRATO</li></ul>
@@ -187,7 +195,7 @@ export function PromesaDoc({ venta, cliente, lotes }: { venta: Venta; cliente: C
       <p className="mt-4 text-center font-bold underline">SECCIÓN I: TÉRMINOS GENERALES DEL CONTRATO</p>
       <p className="mt-2 font-bold underline">I.PARTES INTERVINIENTES:</p>
       <p className="mt-2 font-bold">1.LOS PROMETIENTES VENDEDORES:</p>
-      <p><b>{EMPRESA.razonSocial.replace(/\.$/, "")}</b> identificada con Nit. <b>No. {EMPRESA.nit.replace(/\./g, "")}</b></p>
+      <p><b>{empresa.razonSocial.replace(/\.$/, "")}</b> identificada con Nit. <b>No. {empresa.nit.replace(/\./g, "")}</b></p>
       <p className="mt-2 font-bold">1.2. EL (LA-LOS) PROMETIENTE (S) COMPRADOR (A-ES):</p>
       <TablaComprador c={cliente} />
 
@@ -197,11 +205,11 @@ export function PromesaDoc({ venta, cliente, lotes }: { venta: Venta; cliente: C
         <thead><tr className="bg-gray-200"><th>INMUEBLE</th><th>ÁREA (M2)</th><th>NOMENCLATURA</th><th>MATRICULA INMOBILIARIA</th><th>CEDULA CATASTRAL GLOBAL</th></tr></thead>
         <tbody>
           {lotes.map((l) => (
-            <tr key={l.id}><td className="font-bold">LOTE {l.numero} MANZANA {l.manzana}</td><td>{num(l.area)} M2</td><td>{l.nomenclatura}</td><td>{l.matricula}</td><td className="font-bold">{PROYECTO.cedulaCatastralGlobal}</td></tr>
+            <tr key={l.id}><td className="font-bold">LOTE {l.numero} MANZANA {l.manzana}</td><td>{num(l.area)} M2</td><td>{l.nomenclatura}</td><td>{l.matricula}</td><td className="font-bold">{proyecto.cedulaCatastralGlobal}</td></tr>
           ))}
         </tbody>
       </table>
-      <p className="text-justify">Lote de terreno de zona urbana, con servicios públicos, ubicado en el PROYECTO DE VIVIENDA, denominado URBANIZACION ALEJANDRIA, {PROYECTO.ubicacion}.</p>
+      <p className="text-justify">Lote de terreno de zona urbana, con servicios públicos, ubicado en el PROYECTO DE VIVIENDA, denominado URBANIZACION ALEJANDRIA, {proyecto.ubicacion}.</p>
       {lotes.map((l) => (
         <p key={l.id} className="mt-2"><b>LINDEROS ESPECIALES{lotes.length > 1 ? ` LOTE ${l.numero}` : ""}:</b> NORTE: {l.frente} M con {l.linderos.norte}; SUR: {l.frente} M con {l.linderos.sur}; ORIENTE: {l.fondo} M con {l.linderos.oriente}; OCCIDENTE: {l.fondo} M con {l.linderos.occidente}.</p>
       ))}
@@ -214,29 +222,29 @@ export function PromesaDoc({ venta, cliente, lotes }: { venta: Venta; cliente: C
       {venta.modelo === "credito" && (
         <p className="text-justify text-[12px]">El saldo de {cop(venta.montoCredito)} se financia directamente con LOS PROMETIENTES VENDEDORES a una tasa del {pct(venta.tasaMensual)} mensual ({pct(tasaEA(venta.tasaMensual))} efectivo anual), en {venta.plan.length} cuotas fijas de {cop(venta.cuotaFija)}, según la tabla de amortización anexa. Total intereses proyectados: {cop(total(venta.plan, "interes"))}.</p>
       )}
-      <p className="mt-2 text-justify">{EMPRESA.razonSocial.replace(/\.$/, "")} identificada con Nit. No. {EMPRESA.nit.replace(/\./g, "")}, en calidad de PROMOTOR, DESARROLLADOR Y OFERENTE del proyecto URBANIZACION ALEJANDRIA, será quien maneje la caja y efectúe la tesorería de los recursos del proyecto, por tanto, LOS PROPIETARIOS DEL TERRENO, autorizan que {EMPRESA.razonSocial.replace(/\.$/, "")} identificada con Nit. No. {EMPRESA.nit.replace(/\./g, "")}, reciba directamente los dineros provenientes de EL (LA-LOS) PROMETIENTE (S) COMPRADOR (A-ES) para la compra de los inmuebles del proyecto en cualquiera de las siguientes cuentas a nombre de {EMPRESA.razonSocial.replace(/\.$/, "")}:</p>
-      <p className="mt-1 font-bold">{EMPRESA.cuentaRecaudo}</p>
-      <p className="mt-2 text-justify">EL PROMOTOR, DESARROLLADOR, y OFERENTE, {EMPRESA.razonSocial.replace(/\.$/, "")}, realizara todos los procesos contables que conlleve el proyecto y será el responsable ante las Entidades correspondientes de las obligaciones tributarias que se generen.</p>
+      <p className="mt-2 text-justify">{empresa.razonSocial.replace(/\.$/, "")} identificada con Nit. No. {empresa.nit.replace(/\./g, "")}, en calidad de PROMOTOR, DESARROLLADOR Y OFERENTE del proyecto URBANIZACION ALEJANDRIA, será quien maneje la caja y efectúe la tesorería de los recursos del proyecto, por tanto, LOS PROPIETARIOS DEL TERRENO, autorizan que {empresa.razonSocial.replace(/\.$/, "")} identificada con Nit. No. {empresa.nit.replace(/\./g, "")}, reciba directamente los dineros provenientes de EL (LA-LOS) PROMETIENTE (S) COMPRADOR (A-ES) para la compra de los inmuebles del proyecto en cualquiera de las siguientes cuentas a nombre de {empresa.razonSocial.replace(/\.$/, "")}:</p>
+      <p className="mt-1 font-bold">{empresa.cuentaRecaudo}</p>
+      <p className="mt-2 text-justify">EL PROMOTOR, DESARROLLADOR, y OFERENTE, {empresa.razonSocial.replace(/\.$/, "")}, realizara todos los procesos contables que conlleve el proyecto y será el responsable ante las Entidades correspondientes de las obligaciones tributarias que se generen.</p>
       <p className="mt-2">Adicionalmente se pagará por concepto de gastos administrativos la suma de <b>{cop(venta.gastosAdmin)}</b> en las mismas cuentas antes especificadas.</p>
 
-      <p className="mt-3 text-justify"><b>IV.FECHA DE FIRMA DE ESCRITURA DE VENTA:</b> La Escritura Pública con la que se propone dar cumplimiento al objeto principal de la presente promesa será otorgada en la {EMPRESA.notaria}, dentro de los treinta días calendario contados a partir de que se cumplan las condiciones que se enumeran a continuación, previo acuerdo de las partes respecto al día y hora exacta. Si por razones justificadas las partes no pueden dar cumplimiento con dicha fecha, la escritura se tendrá que otorgar como máximo dentro de los 8 días calendarios siguientes a la fecha fijada.</p>
+      <p className="mt-3 text-justify"><b>IV.FECHA DE FIRMA DE ESCRITURA DE VENTA:</b> La Escritura Pública con la que se propone dar cumplimiento al objeto principal de la presente promesa será otorgada en la {empresa.notaria}, dentro de los treinta días calendario contados a partir de que se cumplan las condiciones que se enumeran a continuación, previo acuerdo de las partes respecto al día y hora exacta. Si por razones justificadas las partes no pueden dar cumplimiento con dicha fecha, la escritura se tendrá que otorgar como máximo dentro de los 8 días calendarios siguientes a la fecha fijada.</p>
       <p className="mt-1">Para la firma de la escritura pública de compraventa deben estar cumplidas las siguientes condiciones:</p>
       <ol className="ml-6 list-decimal">
         <li>Que las obras de urbanismo estén terminadas y los servicios públicos instalados.</li>
         <li>Que EL (LA-LOS) PROMETIENTE (S) COMPRADOR (A-ES) haya(n) cancelado la totalidad del precio total del inmueble.</li>
         <li>Que EL(LA,LOS) PROMETIENTE(S) COMPRADOR(A,ES) haya(n) cancelado los gastos notariales en la notaria definida.</li>
         <li>Que EL (LA-LOS) PROMETIENTE (S) COMPRADOR (A-ES) haya(n) consignado el valor de los gastos de boleta fiscal y registro en la cuenta que le indique LOS PROMETIENTES VENDEDORES.</li>
-        <li>Que en la {EMPRESA.notaria} reposen los paz y salvos de predial, valorización y departamental del predio.</li>
-        <li>Que la {EMPRESA.notaria} aliste la Escritura Pública de compraventa y agende la firma del instrumento público.</li>
+        <li>Que en la {empresa.notaria} reposen los paz y salvos de predial, valorización y departamental del predio.</li>
+        <li>Que la {empresa.notaria} aliste la Escritura Pública de compraventa y agende la firma del instrumento público.</li>
       </ol>
       <p className="mt-1 text-justify">LOS PROMETIENTES VENDEDORES, coordinaran con la Notaria y EL (LA-LOS) PROMETIENTE (S) COMPRADOR (A-ES) el agendamiento de la firma del instrumento público y lo formalizara mediante citación que será enviada por correo electrónico.</p>
       <p className="mt-3 text-justify"><b>V.FECHA DE ENTREGA DE LOS INMUEBLES:</b> LOS PROMETIENTES VENDEDORES harán entrega real y material a EL(LA)(LOS) COMPRADOR(A)(ES) del lote de terreno, previo el trámite de registro de la Escritura Pública y una vez se encuentre cancelado la totalidad del saldo del precio total del inmueble, siempre que las obras de urbanismo estén terminadas y los servicios públicos estén instalados.</p>
       <p className="mt-3 font-bold">VI.DIRECCIONES PARA NOTIFICACIONES:</p>
-      <p>PROMETIENTES VENDEDORES: {EMPRESA.direccion}.</p>
+      <p>PROMETIENTES VENDEDORES: {empresa.direccion}.</p>
       <p>EL (LA-LOS) PROMETIENTE (S) COMPRADOR (A-ES): {cliente.direccion}</p>
 
       <p className="page-break mt-6 font-bold">SECCIÓN II.DESARROLLO DEL CONTRATO</p>
-      {CLAUSULAS_SECCION_II.map(ocultarSensibles).map((p, i) => {
+      {CLAUSULAS_SECCION_II.map((p, i) => {
         const m = p.match(/^((?:[A-ZÁÉÍÓÚÑ]+ ?)+[.:]|PAR[AÁ]GRAFO [A-ZÁÉÍÓÚ]+[.:]?)/);
         return (
           <p key={i} className="mt-2 text-justify">
@@ -244,13 +252,13 @@ export function PromesaDoc({ venta, cliente, lotes }: { venta: Venta; cliente: C
           </p>
         );
       })}
-      <p className="mt-4">Para constancia de lo anterior, se firma en {EMPRESA.ciudadFirma.split(",")[0]}, Valle del Cauca en dos ejemplares de igual tenor, a los {fechaContrato(venta.fecha)}</p>
+      <p className="mt-4">Para constancia de lo anterior, se firma en {empresa.ciudadFirma.split(",")[0]}, Valle del Cauca en dos ejemplares de igual tenor, a los {fechaContrato(venta.fecha)}</p>
 
       <p className="mt-6 font-bold">LOS PROMETIENTES VENDEDORES</p>
       <div className="mt-12 flex items-end gap-4">
         <div className="flex-1 border-t border-black pt-1">
-          {EMPRESA.representanteLegal}<br />C.C. No. {EMPRESA.cedulaRepresentante.replace(/\./g, "")}<br />
-          Actuando en calidad de Representante Legal de {EMPRESA.razonSocial.replace(/\.$/, "")} identificada con Nit. No. {EMPRESA.nit.replace(/\./g, "")}
+          {empresa.representanteLegal}<br />C.C. No. {empresa.cedulaRepresentante.replace(/\./g, "")}<br />
+          Actuando en calidad de Representante Legal de {empresa.razonSocial.replace(/\.$/, "")} identificada con Nit. No. {empresa.nit.replace(/\./g, "")}
         </div>
         <div className="h-20 w-16 border border-black text-center text-[10px] text-black/50">huella</div>
       </div>
@@ -267,7 +275,7 @@ export function PromesaDoc({ venta, cliente, lotes }: { venta: Venta; cliente: C
       <div className="mt-10 grid grid-cols-2 gap-8">
         {[1, 2].map((t) => <div key={t} className="border-t border-black pt-1">TESTIGO {t}:<br />Nombre: ______________________<br />C.C. No. ______________________</div>)}
       </div>
-      <p className="mt-6 text-[10px] text-black/50">Arras de retracto (10 %): {cop((venta.precio - venta.descuento) * CONDICIONES.arrasPct)} · Cláusula penal (10 %): {cop((venta.precio - venta.descuento) * CONDICIONES.clausulaPenalPct)} · Lote(s): {l0 && describeLotes(venta.loteIds)} · Área total {num(area)} m² · {MODELO_LABEL[venta.modelo]}</p>
+      <p className="mt-6 text-[10px] text-black/50">Arras de retracto (10 %): {cop((venta.precio - venta.descuento) * condiciones.arrasPct)} · Cláusula penal (10 %): {cop((venta.precio - venta.descuento) * condiciones.clausulaPenalPct)} · Lote(s): {l0 && describeLotes(venta.loteIds)} · Área total {num(area)} m² · {MODELO_LABEL[venta.modelo]}</p>
     </>
   );
 }
@@ -294,6 +302,7 @@ function MiniUbicacion({ lote }: { lote: Lote }) {
 }
 
 function Croquis({ lote }: { lote: Lote }) {
+  const { urbanismo } = useStore();
   const f = figuras.find((x) => x.id === lote.id)!;
   const numDe = (s: string) => s.match(/lote No\. (\d+)/)?.[1];
   const norte = numDe(lote.linderos.norte), sur = numDe(lote.linderos.sur), or = numDe(lote.linderos.oriente), occ = numDe(lote.linderos.occidente);
@@ -306,7 +315,7 @@ function Croquis({ lote }: { lote: Lote }) {
       <g>
         <rect x={20} y={calleSur ? Y + H + 8 : 6} width={460} height={14} fill="#d9d9d9" />
         <rect x={20} y={calleSur ? Y + H + 22 : 20} width={460} height={8} fill="#a8d08d" />
-        <text x={250} y={calleSur ? Y + H + 19 : 17} fontSize={10} textAnchor="middle" fill="#555">{calleSur ? lote.linderos.sur.toUpperCase() : lote.linderos.norte.toUpperCase()} · CALZADA {URBANISMO.calzada} ML · Z. VERDE {URBANISMO.zonaVerde} ML · ANDÉN {URBANISMO.anden} ML</text>
+        <text x={250} y={calleSur ? Y + H + 19 : 17} fontSize={10} textAnchor="middle" fill="#555">{calleSur ? lote.linderos.sur.toUpperCase() : lote.linderos.norte.toUpperCase()} · CALZADA {urbanismo.calzada} ML · Z. VERDE {urbanismo.zonaVerde} ML · ANDÉN {urbanismo.anden} ML</text>
       </g>
       {/* vecinos */}
       {occ && <text x={X - 50} y={Y + H / 2} fontSize={56} textAnchor="middle" fill="#bbb" fontWeight={700}>{occ}</text>}
@@ -326,6 +335,7 @@ function Croquis({ lote }: { lote: Lote }) {
 }
 
 export function FichaLoteDoc({ lote, precio }: { lote: Lote; precio?: number }) {
+  const { urbanismo } = useStore();
   const tipo = lote.esquinero ? "esquinero" : "medianero";
   return (
     <>
@@ -347,9 +357,9 @@ export function FichaLoteDoc({ lote, precio }: { lote: Lote; precio?: number }) 
               <li>SUR: <span className="ml-8">{lote.frente} M</span></li>
               <li>ORIENTE: <span className="ml-3">{lote.fondo} M</span></li>
               <li>OCCIDENTE: <span className="ml-1">{lote.fondo} M</span></li>
-              <li>ANDÉN: <span className="ml-5">{URBANISMO.anden} ML</span></li>
-              <li>Z. VERDE: <span className="ml-3">{URBANISMO.zonaVerde} ML</span></li>
-              <li>CALZADA: <span className="ml-3">{URBANISMO.calzada} ML</span></li>
+              <li>ANDÉN: <span className="ml-5">{urbanismo.anden} ML</span></li>
+              <li>Z. VERDE: <span className="ml-3">{urbanismo.zonaVerde} ML</span></li>
+              <li>CALZADA: <span className="ml-3">{urbanismo.calzada} ML</span></li>
             </ul>
           </div>
         </div>

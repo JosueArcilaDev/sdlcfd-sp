@@ -1,21 +1,28 @@
 "use client";
 
+import { createAuthClient } from "better-auth/react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
-import { PROYECTO } from "@/config/empresa";
+import { usePathname, useRouter } from "next/navigation";
+import { useState, useTransition, type ReactNode } from "react";
 import { fecha } from "@/lib/format";
-import { HOY } from "@/lib/store";
+import { useStore } from "@/lib/store";
+import type { Accion } from "@/modules/permisos";
+import { cambiarProyecto } from "@/server/acciones";
 
-const NAV = [
+const authClient = createAuthClient();
+
+const NAV: { href: string; label: string; icon: string; permiso?: Accion }[] = [
   { href: "/inicio", label: "Inicio", icon: "M3 12l9-8 9 8M5 10v10h14V10" },
   { href: "/mapa", label: "Mapa de lotes", icon: "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15" },
-  { href: "/ventas/nueva", label: "Nueva promesa", icon: "M12 5v14M5 12h14" },
+  { href: "/ventas/nueva", label: "Nueva promesa", icon: "M12 5v14M5 12h14", permiso: "vender" },
   { href: "/ventas", label: "Ventas y cartera", icon: "M4 19h16M7 16V9M12 16V5M17 16v-4" },
   { href: "/simulador", label: "Tabla de amortización", icon: "M4 4h16v16H4zM4 9h16M4 14h16M9 4v16" },
   { href: "/lotes", label: "Lotes", icon: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" },
   { href: "/clientes", label: "Clientes", icon: "M16 19v-1a4 4 0 00-4-4H7a4 4 0 00-4 4v1M9.5 10a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM21 19v-1a4 4 0 00-3-3.87M16 3.13a3.5 3.5 0 010 6.75" },
+  { href: "/config/usuarios", label: "Usuarios", icon: "M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 004.6 15a1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.6a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z", permiso: "usuarios.gestionar" },
 ];
+
+const ROL_LABEL = { gerencia: "Gerencia", asesor: "Asesor", cartera: "Cartera", contabilidad: "Contabilidad" } as const;
 
 export function Icon({ d, className = "size-5" }: { d: string; className?: string }) {
   return (
@@ -26,15 +33,30 @@ export function Icon({ d, className = "size-5" }: { d: string; className?: strin
 }
 
 export function Shell({ children }: { children: ReactNode }) {
+  const s = useStore();
   const path = usePathname();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
-  const active = (href: string) => (href === "/inicio" ? path === "/inicio" : href === "/ventas" ? path === "/ventas" || /^\/ventas\/v/.test(path) : path.startsWith(href));
+  const [cambiando, startCambio] = useTransition();
+  const active = (href: string) => (href === "/inicio" ? path === "/inicio" : href === "/ventas" ? path === "/ventas" || (/^\/ventas\//.test(path) && path !== "/ventas/nueva") : path.startsWith(href));
+
+  const elegirProyecto = (id: string) =>
+    startCambio(async () => {
+      const r = await cambiarProyecto(id);
+      if (r.ok) router.refresh();
+    });
+
+  const salir = async () => {
+    await authClient.signOut();
+    router.push("/ingresar");
+    router.refresh();
+  };
 
   return (
     <div className="min-h-screen lg:flex">
       <aside className={`no-print fixed inset-y-0 left-0 z-40 flex w-64 transform flex-col border-r border-black/8 bg-white transition lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}>
         <div className="border-b border-black/8 px-5 pb-4 pt-5">
-          <Link href="/" title="Volver a la presentación">
+          <Link href="/inicio">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/gemma-logo.png" alt="Gemma Constructora e Inmobiliaria" className="w-44" />
           </Link>
@@ -42,11 +64,17 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
         <div className="px-5 py-4">
           <div className="text-[11px] uppercase tracking-wider text-black/40">Proyecto</div>
-          <div className="mt-0.5 text-sm font-bold">{PROYECTO.nombre}</div>
-          <div className="text-xs text-black/50">{PROYECTO.municipio}</div>
+          {s.proyectos.length > 1 ? (
+            <select aria-label="Proyecto" className="mt-0.5 w-full rounded-md border border-black/12 bg-white px-2 py-1 text-sm font-bold" value={s.proyecto.id} disabled={cambiando} onChange={(e) => elegirProyecto(e.target.value)}>
+              {s.proyectos.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+            </select>
+          ) : (
+            <div className="mt-0.5 text-sm font-bold">{s.proyecto.nombre}</div>
+          )}
+          <div className="text-xs text-black/50">{s.proyecto.municipio}</div>
         </div>
         <nav className="flex-1 space-y-0.5 px-3">
-          {NAV.map((n) => (
+          {NAV.filter((n) => !n.permiso || s.puede(n.permiso)).map((n) => (
             <Link
               key={n.href}
               href={n.href}
@@ -59,9 +87,9 @@ export function Shell({ children }: { children: ReactNode }) {
           ))}
         </nav>
         <div className="border-t border-black/8 px-5 py-4 text-xs text-black/50">
-          <div className="font-semibold text-black/80">Gerencia</div>
-          Prototipo · datos simulados
-          <Link href="/" className="mt-2 block font-semibold text-brand-700 hover:underline">← Volver a la presentación</Link>
+          <div className="font-semibold text-black/80">{s.usuario.nombre}</div>
+          {ROL_LABEL[s.usuario.rol]}
+          <button onClick={salir} className="mt-2 block font-semibold text-brand-700 hover:underline">Salir</button>
         </div>
       </aside>
       {open && <div className="no-print fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setOpen(false)} />}
@@ -71,8 +99,8 @@ export function Shell({ children }: { children: ReactNode }) {
           <button className="rounded-lg p-2 hover:bg-black/5 lg:hidden" onClick={() => setOpen(true)} aria-label="Menú">
             <Icon d="M4 6h16M4 12h16M4 18h16" />
           </button>
-          <div className="hidden text-sm text-black/50 lg:block">Hoy · {fecha(HOY)}</div>
-          <div className="rounded-full bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700">Modo demostración: los cambios se pierden al recargar</div>
+          <div className="hidden text-sm text-black/50 lg:block">Hoy · {fecha(s.hoy)}</div>
+          <div className="rounded-full bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700">{s.usuario.nombre} · {ROL_LABEL[s.usuario.rol]}</div>
         </header>
         <main className="print-reset mx-auto max-w-7xl p-4 lg:p-8">{children}</main>
       </div>

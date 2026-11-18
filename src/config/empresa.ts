@@ -1,27 +1,20 @@
 /**
- * Datos de la constructora y del proyecto, tomados de los documentos de Gemma
+ * Datos de la constructora y del proyecto Alejandría, tomados de los documentos de Gemma
  * (promesa de compraventa, recibo de cuota inicial, plantilla de amortización y ficha del lote).
- * En el sistema real esto vive en la tabla de configuración y lo edita gerencia.
+ * La aplicación los lee de la BD (tablas empresa y proyecto, editables por gerencia); este archivo
+ * solo alimenta la siembra de la demo (`src/db/seed.ts`), los datos simulados y las pruebas.
  */
-/** En la demo publicada en internet (NEXT_PUBLIC_DEMO_PUBLICA=1) se ocultan los datos sensibles. */
-export const DEMO_PUBLICA = process.env.NEXT_PUBLIC_DEMO_PUBLICA === "1";
-
-const NIT_REAL = "901.805.578-9";
-
 export const EMPRESA = {
   razonSocial: "CONSTRUCTORA E INMOBILIARIA GEMMA S.A.S.",
-  nit: DEMO_PUBLICA ? "XXX.XXX.XXX-X" : NIT_REAL,
+  nit: "901.805.578-9",
   representanteLegal: "ANDRÉS FELIPE DAZA ÁNGEL",
-  cedulaRepresentante: DEMO_PUBLICA ? "X.XXX.XXX.XXX" : "1.107.061.540",
+  cedulaRepresentante: "1.107.061.540",
   cedulaRepresentanteExpedida: "Cali",
   direccion: "Carrera 26 # 27-18, Edificio Banco de Bogotá Oficina 205, Barrio Centro, Tuluá, Valle del Cauca",
   ciudadFirma: "Tuluá, Valle del Cauca",
-  cuentaRecaudo: DEMO_PUBLICA ? "Cuenta de recaudo de la constructora (dato oculto en la demostración)" : "Cuenta Corriente Davivienda No. 108900471583",
+  cuentaRecaudo: "Cuenta Corriente Davivienda No. 108900471583",
   notaria: "Notaría Tercera del Círculo de Tuluá",
 };
-
-/** Oculta en textos fijos (cláusulas) los datos que no deben verse en la demo pública. */
-export const ocultarSensibles = (t: string) => (DEMO_PUBLICA ? t.replaceAll(NIT_REAL.replace(/\./g, ""), "XXXXXXXXX-X").replaceAll(NIT_REAL, "XXX.XXX.XXX-X") : t);
 
 export const PROYECTO = {
   nombre: "Urbanización Alejandría",

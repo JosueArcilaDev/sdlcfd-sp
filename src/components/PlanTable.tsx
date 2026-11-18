@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { estadoCuota, total, type Cuota } from "@/lib/finance";
 import { cop, num, parseMonto, partesFecha } from "@/lib/format";
-import { HOY } from "@/lib/store";
+import { useStore } from "@/lib/store";
 import { BadgeCuota } from "./ui";
 
 /**
@@ -27,6 +27,7 @@ export function PlanTable({
   maxHeight?: string;
   onExtra?: (n: number, valor: number) => void; // columna "Abono extra" editable (simulador)
 }) {
+  const { hoy } = useStore();
   const ref = useRef<HTMLDivElement>(null);
   const filas = [...iniciales, ...plan];
 
@@ -76,7 +77,7 @@ export function PlanTable({
             </tr>
           )}
           {filas.map((c) => {
-            const e = estadoCuota(c, HOY);
+            const e = estadoCuota(c, hoy);
             const ini = c.tipo === "inicial";
             return (
               <tr key={c.etiqueta} className={`border-t border-black/6 ${conEstado && e === "vencida" ? "bg-red-50" : ini ? "bg-amber-50/50" : ""}`}>

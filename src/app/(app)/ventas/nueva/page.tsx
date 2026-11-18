@@ -2,10 +2,9 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
-import { CONDICIONES } from "@/config/empresa";
 import { tasaEA, total, type Modelo } from "@/lib/finance";
 import { MODELO_LABEL, cop, num, parseMonto, pct } from "@/lib/format";
-import { HOY, construirPlan, describeLotes, useStore } from "@/lib/store";
+import { ErrorForm, construirPlan, describeLotes, useClaveIdempotencia, useEnvio, useStore } from "@/lib/store";
 import type { MedioPago } from "@/lib/types";
 import { PlanTable } from "@/components/PlanTable";
 import { NuevoClienteModal } from "@/components/NuevoClienteModal";
@@ -37,25 +36,27 @@ function NuevaVenta() {
   const [loteIds, setLoteIds] = useState<string[]>(params.get("lote") ? [params.get("lote")!] : []);
   const [nuevoCliente, setNuevoCliente] = useState(false);
 
-  const lotesSel = loteIds.map((id) => s.lote(id));
+  const lotesSel = loteIds.map((id) => s.lote(id)).filter(Boolean);
+  const [clave, renovarClave] = useClaveIdempotencia();
+  const { pendiente, error, enviar } = useEnvio();
   const precioLista = lotesSel.reduce((a, l) => a + l.precio, 0);
 
   const [modelo, setModelo] = useState<Modelo>("credito");
   const [descuento, setDescuento] = useState("0");
-  const [iniciales, setIniciales] = useState<FilaInicial[]>([{ valor: "", fecha: HOY }]);
-  const [tasa, setTasa] = useState(String(+(CONDICIONES.tasaMensual * 100).toFixed(4)).replace(".", ","));
+  const [iniciales, setIniciales] = useState<FilaInicial[]>([{ valor: "", fecha: s.hoy }]);
+  const [tasa, setTasa] = useState(String(+(s.condiciones.tasaMensual * 100).toFixed(4)).replace(".", ","));
   const [modoCalculo, setModoCalculo] = useState<"plazo" | "cuota">("plazo");
-  const [plazo, setPlazo] = useState(CONDICIONES.plazoMeses);
+  const [plazo, setPlazo] = useState(s.condiciones.plazoMeses);
   const [cuotaFija, setCuotaFija] = useState("");
-  const [desembolso, setDesembolso] = useState(HOY);
-  const [gastos, setGastos] = useState(num(CONDICIONES.gastosAdministrativos));
+  const [desembolso, setDesembolso] = useState(s.hoy);
+  const [gastos, setGastos] = useState(num(s.condiciones.gastosAdministrativos));
   const [medio, setMedio] = useState<MedioPago>("efectivo");
 
   const vendibles = s.lotes.filter((l) => ["disponible", "separado"].includes(s.estadoLote(l)));
   const desc = parseMonto(descuento);
   const neto = precioLista - desc;
   const inicialDefault = Math.round((neto * 0.25) / 500_000) * 500_000;
-  const inis = modelo === "contado" ? [{ valor: neto, fecha: HOY }] : iniciales.map((f, i) => ({ valor: i === 0 && !f.valor ? inicialDefault : parseMonto(f.valor), fecha: f.fecha }));
+  const inis = modelo === "contado" ? [{ valor: neto, fecha: s.hoy }] : iniciales.map((f, i) => ({ valor: i === 0 && !f.valor ? inicialDefault : parseMonto(f.valor), fecha: f.fecha }));
   const tasaMensual = modelo === "credito" ? (Number(tasa.replace(",", ".")) || 0) / 100 : 0;
 
   const calc = useMemo(() => {
@@ -69,10 +70,14 @@ function NuevaVenta() {
 
   const puedeSeguir = paso === 0 ? !!clienteId && loteIds.length > 0 : paso === 1 ? calc.ok && neto > 0 && (modelo === "contado" || calc.totalInicial < neto) : true;
 
-  const confirmar = () => {
+  const confirmar = async () => {
     if (!calc.ok) return;
-    s.dispatch({ type: "crearVenta", input: { clienteId, loteIds, precio: precioLista, descuento: desc, modelo, iniciales: inis, tasaMensual, plazo, cuotaFija: modoCalculo === "cuota" ? parseMonto(cuotaFija) || undefined : undefined, fechaDesembolso: desembolso, gastosAdmin: parseMonto(gastos), medio } });
-    router.push(`/ventas/v${s.ventas.length + 1}?nueva=1`);
+    const input = { clienteId, loteIds, precio: precioLista, descuento: desc, modelo, iniciales: inis, tasaMensual, plazo, cuotaFija: modoCalculo === "cuota" ? parseMonto(cuotaFija) || undefined : undefined, fechaDesembolso: desembolso, gastosAdmin: parseMonto(gastos), medio };
+    const r = await enviar(() => s.dispatch({ type: "crearVenta", input, claveIdempotencia: clave }));
+    if (r.ok && r.id) {
+      renovarClave();
+      router.push(`/ventas/${r.id}?nueva=1`);
+    }
   };
 
   const setIni = (i: number, k: keyof FilaInicial, v: string) => setIniciales((xs) => xs.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
@@ -91,14 +96,14 @@ function NuevaVenta() {
 
       {paso === 0 && (
         <div className="grid gap-6 lg:grid-cols-2">
-          <Card title="Prometiente comprador" actions={<button className="text-xs font-semibold text-brand-700 hover:underline" onClick={() => setNuevoCliente(true)}>+ Nuevo cliente</button>}>
+          <Card title="Prometiente comprador" actions={s.puede("cliente.crear") && <button className="text-xs font-semibold text-brand-700 hover:underline" onClick={() => setNuevoCliente(true)}>+ Nuevo cliente</button>}>
             <Field label="Selecciona el comprador">
               <select className={inputCls} value={clienteId} onChange={(e) => setClienteId(e.target.value)}>
                 <option value="">— Elegir —</option>
                 {s.clientes.map((c) => <option key={c.id} value={c.id}>{c.nombre} · CC {c.documento}</option>)}
               </select>
             </Field>
-            {clienteId && (() => { const c = s.cliente(clienteId); return (
+            {clienteId && (() => { const c = s.cliente(clienteId); return c && (
               <dl className="mt-4 grid grid-cols-2 gap-2 text-sm">
                 <div><dt className="text-black/50">Estado civil</dt><dd>{c.estadoCivil}</dd></div>
                 <div><dt className="text-black/50">Celular</dt><dd>{c.celular}</dd></div>
@@ -157,7 +162,7 @@ function NuevaVenta() {
                       {iniciales.map((f, i) => (
                         <div key={i} className="grid grid-cols-[70px_1fr_130px_20px] items-center gap-2">
                           <span className="text-xs font-semibold">{i === 0 ? "Inicial 1" : `Inicial 1.${i}`}</span>
-                          <input className={inputCls} placeholder={i === 0 ? num(inicialDefault) : "0"} value={f.valor} onChange={(e) => setIni(i, "valor", e.target.value)} />
+                          <input aria-label={`Valor ${i === 0 ? "Inicial 1" : `Inicial 1.${i}`}`} className={inputCls} placeholder={i === 0 ? num(inicialDefault) : "0"} value={f.valor} onChange={(e) => setIni(i, "valor", e.target.value)} />
                           <input type="date" className={inputCls} value={f.fecha} onChange={(e) => setIni(i, "fecha", e.target.value)} />
                           {i > 0 ? <button className="text-black/40 hover:text-red-600" onClick={() => setIniciales((xs) => xs.filter((_, j) => j !== i))}>✕</button> : <span />}
                         </div>
@@ -234,7 +239,7 @@ function NuevaVenta() {
       {paso === 2 && calc.ok && (
         <Card title="Revisa y confirma la promesa">
           <dl className="grid gap-x-10 gap-y-2 text-sm md:grid-cols-2">
-            <Row k="Prometiente comprador" v={s.cliente(clienteId).nombre} />
+            <Row k="Prometiente comprador" v={s.cliente(clienteId)?.nombre ?? ""} />
             <Row k="Inmueble" v={describeLotes(loteIds)} />
             <Row k="Forma de pago" v={MODELO_LABEL[modelo]} />
             <Row k="Precio" v={cop(neto)} />
@@ -242,15 +247,16 @@ function NuevaVenta() {
             {modelo !== "contado" && <Row k="Saldo" v={`${cop(calc.montoCredito)} en ${calc.plan.length} cuotas de ${cop(calc.cuotaFija)}`} />}
             {modelo === "credito" && <Row k="Tasa" v={`${pct(tasaMensual)} mensual (${pct(tasaEA(tasaMensual))} E.A.)`} />}
             <Row k="Gastos administrativos" v={cop(parseMonto(gastos))} />
-            <Row k="Arras de retracto (10 %)" v={cop(neto * CONDICIONES.arrasPct)} />
+            <Row k={`Arras de retracto (${pct(s.condiciones.arrasPct, 0)})`} v={cop(neto * s.condiciones.arrasPct)} />
           </dl>
           <p className="mt-4 rounded-lg bg-brand-50 p-3 text-sm text-brand-700">Al registrar se marca el lote como vendido, se emiten los recibos de gastos administrativos e Inicial 1 y queda lista la promesa de compraventa para imprimir.</p>
         </Card>
       )}
 
+      {error && <div className="mt-6"><ErrorForm error={error} /></div>}
       <div className="mt-6 flex justify-between">
         <Button variant="secondary" disabled={paso === 0} onClick={() => setPaso((p) => p - 1)}>← Atrás</Button>
-        {paso < 2 ? <Button disabled={!puedeSeguir} onClick={() => setPaso((p) => p + 1)}>Continuar →</Button> : <Button onClick={confirmar}>Registrar promesa</Button>}
+        {paso < 2 ? <Button disabled={!puedeSeguir} onClick={() => setPaso((p) => p + 1)}>Continuar →</Button> : <Button disabled={pendiente} onClick={confirmar}>{pendiente ? "Registrando…" : "Registrar promesa"}</Button>}
       </div>
 
       <NuevoClienteModal open={nuevoCliente} onClose={() => setNuevoCliente(false)} onCreated={(id) => setClienteId(id)} />

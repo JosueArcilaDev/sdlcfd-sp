@@ -21,7 +21,7 @@ export default function Clientes() {
 
   return (
     <>
-      <PageHeader title="Clientes" subtitle={`${s.clientes.length} compradores registrados`} actions={<Button onClick={() => setNuevo(true)}>+ Nuevo cliente</Button>} />
+      <PageHeader title="Clientes" subtitle={`${s.clientes.length} compradores registrados`} actions={s.puede("cliente.crear") && <Button onClick={() => setNuevo(true)}>+ Nuevo cliente</Button>} />
       <Card>
         <input className={`${inputCls} mb-4 max-w-xs`} placeholder="Buscar por nombre, cédula o ciudad…" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="overflow-x-auto">

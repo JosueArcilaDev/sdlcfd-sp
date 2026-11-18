@@ -4,15 +4,12 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { addDays, addMonths, estadoCuota } from "@/lib/finance";
 import { cop, fecha, millones } from "@/lib/format";
-import { HOY, cuotasDe, describeLotes, useStore } from "@/lib/store";
-import { PROYECTO } from "@/config/empresa";
+import { cuotasDe, describeLotes, useStore } from "@/lib/store";
 import type { EstadoLote } from "@/lib/types";
-import { planoSvg } from "@/mocks/plano";
 import { Plano, Leyenda } from "@/components/Plano";
 import { BadgeCartera, Card, PageHeader, Stat } from "@/components/ui";
 import { useRouter } from "next/navigation";
 
-const SVG = planoSvg();
 
 export default function Dashboard() {
   const s = useStore();
@@ -26,14 +23,14 @@ export default function Dashboard() {
     const mora = filas.filter((f) => f.r.cuotasVencidas > 0).sort((a, b) => b.r.diasMora - a.r.diasMora);
     const valorMora = mora.reduce((a, f) => a + f.r.totalParaPonerseAlDia, 0);
     const vendido = s.ventas.reduce((a, v) => a + v.precio - v.descuento, 0);
-    const pagos = s.ventas.flatMap((v) => v.pagos.map((p) => ({ ...p, v })));
-    const mesActual = HOY.slice(0, 7);
+    const pagos = s.ventas.flatMap((v) => v.pagos.filter((p) => p.estado === "vigente" && p.tipo !== "reverso").map((p) => ({ ...p, v })));
+    const mesActual = s.hoy.slice(0, 7);
     const recaudoMes = pagos.filter((p) => p.fecha.startsWith(mesActual)).reduce((a, p) => a + p.monto, 0);
-    const meses = Array.from({ length: 6 }, (_, i) => addMonths(HOY, i - 5).slice(0, 7));
+    const meses = Array.from({ length: 6 }, (_, i) => addMonths(s.hoy, i - 5).slice(0, 7));
     const recaudo = meses.map((m) => ({ m, total: pagos.filter((p) => p.fecha.startsWith(m)).reduce((a, p) => a + p.monto, 0) }));
-    const limite = addDays(HOY, 30);
+    const limite = addDays(s.hoy, 30);
     const proximas = filas
-      .flatMap(({ v }) => cuotasDe(v).filter((c) => c.fecha >= HOY && c.fecha <= limite && estadoCuota(c, HOY) !== "pagada").map((c) => ({ v, c })))
+      .flatMap(({ v }) => cuotasDe(v).filter((c) => c.fecha >= s.hoy && c.fecha <= limite && estadoCuota(c, s.hoy) !== "pagada").map((c) => ({ v, c })))
       .sort((a, b) => a.c.fecha.localeCompare(b.c.fecha));
     const ultimos = [...pagos].sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 6);
     return { conteo, cartera, mora, valorMora, vendido, recaudoMes, recaudo, proximas, ultimos };
@@ -44,7 +41,7 @@ export default function Dashboard() {
 
   return (
     <>
-      <PageHeader title="Resumen general" subtitle={`${PROYECTO.nombre} · ${PROYECTO.municipio} · ${s.lotes.length} lotes`} />
+      <PageHeader title="Resumen general" subtitle={`${s.proyecto.nombre} · ${s.proyecto.municipio} · ${s.lotes.length} lotes`} />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <Stat label="Lotes disponibles" value={`${d.conteo.disponible} / ${s.lotes.length}`} hint={`${d.conteo.separado} separados · ${d.conteo.vendido} vendidos`} />
@@ -56,7 +53,7 @@ export default function Dashboard() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-3" title="Estado del proyecto" actions={<Link href="/mapa" className="text-xs font-semibold text-brand-600 hover:underline">Abrir mapa →</Link>}>
-          <Plano svg={SVG} estadoDe={(id) => { const l = s.lotes.find((x) => x.id === id); return l && s.estadoLote(l); }} onSelect={(id) => router.push(`/mapa?lote=${id}`)} />
+          <Plano svg={s.planoSvg} estadoDe={(id) => { const l = s.lotes.find((x) => x.id === id); return l && s.estadoLote(l); }} onSelect={(id) => router.push(`/mapa?lote=${id}`)} />
           <div className="mt-4">
             <Leyenda conteo={d.conteo} />
           </div>
@@ -82,7 +79,7 @@ export default function Dashboard() {
               <li key={v.id}>
                 <Link href={`/ventas/${v.id}`} className="flex items-center justify-between gap-2 py-2.5 hover:opacity-75">
                   <div>
-                    <div className="text-sm font-medium">{s.cliente(v.clienteId).nombre}</div>
+                    <div className="text-sm font-medium">{s.cliente(v.clienteId)?.nombre}</div>
                     <div className="text-xs text-black/50">{describeLotes(v.loteIds)} · {r.cuotasVencidas} {r.cuotasVencidas === 1 ? "cuota" : "cuotas"} · <span className="num">{cop(r.totalParaPonerseAlDia)}</span></div>
                   </div>
                   <BadgeCartera diasMora={r.diasMora} />
@@ -99,7 +96,7 @@ export default function Dashboard() {
               <li key={v.id + c.etiqueta}>
                 <Link href={`/ventas/${v.id}`} className="flex items-center justify-between gap-2 py-2.5 hover:opacity-75">
                   <div>
-                    <div className="text-sm font-medium">{s.cliente(v.clienteId).nombre}</div>
+                    <div className="text-sm font-medium">{s.cliente(v.clienteId)?.nombre}</div>
                     <div className="text-xs text-black/50">{describeLotes(v.loteIds)} · {c.tipo === "inicial" ? c.etiqueta : `cuota ${c.n}`}</div>
                   </div>
                   <div className="text-right">
@@ -118,7 +115,7 @@ export default function Dashboard() {
               <li key={p.id}>
                 <Link href={`/ventas/${p.v.id}`} className="flex items-center justify-between gap-2 py-2.5 hover:opacity-75">
                   <div>
-                    <div className="text-sm font-medium">{s.cliente(p.v.clienteId).nombre}</div>
+                    <div className="text-sm font-medium">{s.cliente(p.v.clienteId)?.nombre}</div>
                     <div className="text-xs text-black/50">
                       {p.recibo} · {p.aplicadoA}
                     </div>

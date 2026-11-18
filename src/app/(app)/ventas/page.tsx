@@ -14,7 +14,7 @@ export default function Ventas() {
   const [filtro, setFiltro] = useState<Filtro>("todas");
 
   const filas = useMemo(
-    () => s.ventas.map((v) => ({ v, r: s.resumenVenta(v), c: s.cliente(v.clienteId) })).sort((a, b) => b.v.fecha.localeCompare(a.v.fecha)),
+    () => s.ventas.flatMap((v) => { const c = s.cliente(v.clienteId); return c ? [{ v, r: s.resumenVenta(v), c }] : []; }).sort((a, b) => b.v.fecha.localeCompare(a.v.fecha)),
     [s],
   );
   const visibles = filas.filter(({ v, r, c }) => {

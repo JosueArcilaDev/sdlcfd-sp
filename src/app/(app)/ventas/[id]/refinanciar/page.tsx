@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { refinanciar, resumen, tasaEA, total, type Cuota } from "@/lib/finance";
 import { cop, fecha, pct } from "@/lib/format";
-import { HOY, describeLotes, useStore } from "@/lib/store";
+import { ErrorForm, describeLotes, useEnvio, useStore } from "@/lib/store";
 import { PlanTable } from "@/components/PlanTable";
 import { Button, Card, Field, PageHeader, inputCls } from "@/components/ui";
 
@@ -19,21 +19,26 @@ export default function Refinanciar() {
 
   const [plazo, setPlazo] = useState(72);
   const [tasa, setTasa] = useState(venta ? String(+(venta.tasaMensual * 100).toFixed(2)).replace(".", ",") : "1,7");
-  const [desembolso, setDesembolso] = useState(HOY);
+  const [desembolso, setDesembolso] = useState(s.hoy);
+  const { pendiente, error, enviar } = useEnvio();
   const [capitalizar, setCapitalizar] = useState(true);
 
   const tasaMensual = (Number(tasa.replace(",", ".")) || 0) / 100;
   const sim = useMemo(() => {
     if (!venta) return null;
     try {
-      return refinanciar(venta.plan, { tasaMensual, plazo, fechaDesembolso: desembolso, capitalizarIntereses: capitalizar, hoy: HOY });
+      return refinanciar(venta.plan, { tasaMensual, plazo, fechaDesembolso: desembolso, capitalizarIntereses: capitalizar, hoy: s.hoy });
     } catch {
       return null;
     }
-  }, [venta, tasaMensual, plazo, desembolso, capitalizar]);
+  }, [venta, tasaMensual, plazo, desembolso, capitalizar, s.hoy]);
 
   if (!venta) return <p>Promesa no encontrada.</p>;
-  const r = resumen(venta.plan, HOY);
+  const confirmar = async () => {
+    const res = await enviar(() => s.dispatch({ type: "refinanciar", ventaId: venta.id, input: { tasaMensual, plazo, fechaDesembolso: desembolso, capitalizarIntereses: capitalizar } }));
+    if (res.ok) router.push(`/ventas/${venta.id}`);
+  };
+  const r = resumen(venta.plan, s.hoy);
   const antes = pendientes(venta.plan);
   const despues = sim ? pendientes(sim.plan) : [];
 
@@ -47,7 +52,7 @@ export default function Refinanciar() {
 
   return (
     <>
-      <PageHeader title={`Refinanciar ${venta.codigo}`} subtitle={<>{s.cliente(venta.clienteId).nombre} · {describeLotes(venta.loteIds)} · <Link href={`/ventas/${venta.id}`} className="text-brand-700 hover:underline">volver a la promesa</Link></>} />
+      <PageHeader title={`Refinanciar ${venta.codigo}`} subtitle={<>{s.cliente(venta.clienteId)?.nombre} · {describeLotes(venta.loteIds)} · <Link href={`/ventas/${venta.id}`} className="text-brand-700 hover:underline">volver a la promesa</Link></>} />
 
       <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
         Propuesta para validar con la PO. La promesa (cláusula TERCERA, parágrafo primero) exige firmar un <b>otrosí</b> cuando cambia la forma de pago: aquí se rehace la tabla sobre el saldo del crédito, con opción de sumar los intereses vencidos. Las cuotas pagadas no cambian.
@@ -75,7 +80,8 @@ export default function Refinanciar() {
                 <span>Capitalizar intereses vencidos <span className="text-black/50">({cop(r.interesVencido)})</span></span>
               </label>
               <div className="rounded-lg bg-brand-50 p-3 text-sm">Nuevo monto: <b className="num">{cop(sim?.base ?? 0)}</b></div>
-              <Button className="w-full" disabled={!sim} onClick={() => { s.dispatch({ type: "refinanciar", ventaId: venta.id, input: { tasaMensual, plazo, fechaDesembolso: desembolso, capitalizarIntereses: capitalizar, hoy: HOY } }); router.push(`/ventas/${venta.id}`); }}>
+              <ErrorForm error={error} />
+              <Button className="w-full" disabled={!sim || pendiente || !s.puede("refinanciar")} onClick={confirmar}>
                 Confirmar refinanciación
               </Button>
             </div>

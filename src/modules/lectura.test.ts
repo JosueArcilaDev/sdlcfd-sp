@@ -88,6 +88,11 @@ describe("cargarDatos", () => {
     await expect(cargarDatos(m.db, gerente, uuid(), HOY)).rejects.toBeInstanceOf(NoEncontrado);
   });
 
+  it("sin fila de empresa → ErrorNegocio 'Empresa no configurada'", async () => {
+    const m = await montarVentaR16();
+    await expect(cargarDatos(m.db, gerente, m.proyectoId, HOY)).rejects.toThrow("Empresa no configurada");
+  });
+
   it("el resumen del snapshot coincide con el de cuotasVenta", async () => {
     const m = await montar();
     const g = await cargarDatos(m.db, gerente, m.proyectoId, HOY);

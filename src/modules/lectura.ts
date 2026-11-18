@@ -2,12 +2,11 @@
 import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { aplicacion, cliente, documento, empresa, lote, pago, proyecto, separacion, venta, ventaLote } from "../db/schema";
 import type { Db } from "../db/schema";
-import { EMPRESA } from "../config/empresa";
 import type { Cuota } from "../lib/finance";
 import { armarCuotas } from "../lib/finance/aplicaciones";
 import { hoyBogota } from "../lib/fecha";
 import type { Cliente, Datos, EstadoLote, EventoVenta, Lote, Pago, Separacion, Venta } from "../lib/types";
-import { NoEncontrado, type Actor } from "./comun";
+import { ErrorNegocio, NoEncontrado, type Actor } from "./comun";
 import { planesDeVentas } from "./plan";
 import { puede } from "./permisos";
 
@@ -133,7 +132,8 @@ export async function cargarDatos(db: Db, actor: Actor, proyectoId: string, hoy:
     db.select({ s: separacion, codigo: lote.codigo }).from(separacion).innerJoin(lote, eq(lote.id, separacion.loteId))
       .where(and(eq(lote.proyectoId, proyectoId), eq(separacion.estado, "activa"))).orderBy(asc(separacion.creadoAt)),
   ]);
-  const e = emp[0] ?? EMPRESA;
+  const e = emp[0];
+  if (!e) throw new ErrorNegocio("Empresa no configurada");
 
   const vendidosIds = new Set(vendidos.map((v) => v.loteId));
   const separadosIds = new Set(seps.map((s) => s.s.loteId));

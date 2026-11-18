@@ -1,10 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CONDICIONES } from "@/config/empresa";
 import { pmt, tablaAmortizacion, tasaEA, total } from "@/lib/finance";
 import { cop, num, parseMonto, pct } from "@/lib/format";
-import { HOY } from "@/lib/store";
+import { useStore } from "@/lib/store";
 import { PlanTable } from "@/components/PlanTable";
 import { Button, Card, Field, PageHeader, inputCls } from "@/components/ui";
 
@@ -13,11 +12,12 @@ import { Button, Card, Field, PageHeader, inputCls } from "@/components/ui";
  * Mismas entradas, mismas fórmulas y la columna "Abono extra" editable fila por fila.
  */
 export default function Simulador() {
+  const s = useStore();
   const [obligacion, setObligacion] = useState("MANZANA R LOTE 16");
   const [valorLote, setValorLote] = useState("62.000.000");
   const [abonos, setAbonos] = useState(["15.000.000", "", "", ""]);
-  const [tasa, setTasa] = useState(String(+(CONDICIONES.tasaMensual * 100).toFixed(4)).replace(".", ","));
-  const [plazo, setPlazo] = useState(String(CONDICIONES.plazoMeses));
+  const [tasa, setTasa] = useState(String(+(s.condiciones.tasaMensual * 100).toFixed(4)).replace(".", ","));
+  const [plazo, setPlazo] = useState(String(s.condiciones.plazoMeses));
   const [cuotaFija, setCuotaFija] = useState("");
   const [desembolso, setDesembolso] = useState("2024-10-11");
   const [extras, setExtras] = useState<Record<number, number>>({});
@@ -93,7 +93,7 @@ export default function Simulador() {
       <div className="mt-6">
         <h2 className="mb-2 text-center text-sm font-bold">TABLA DE AMORTIZACIÓN CUOTA FIJA CRÉDITO POR: {cop(monto)} · {obligacion}</h2>
         {res.error ? <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{res.error}</p> : <PlanTable key={`${monto}-${t}-${n}-${cf}-${desembolso}`} plan={res.plan} montoInicial={monto} fechaDesembolso={desembolso} conEstado={false} maxHeight="none" onExtra={(k, v) => setExtras((x) => ({ ...x, [k]: v }))} />}
-        <p className="mt-2 text-xs text-black/45">Fórmulas: cuota = REDONDEAR(−PAGO(tasa; meses; monto)); intereses = REDONDEAR.MENOS(saldo × tasa); abono capital = cuota − intereses; saldo = saldo − abono capital − abono extra. Hoy: {HOY}. {num(res.plan.length)} filas.</p>
+        <p className="mt-2 text-xs text-black/45">Fórmulas: cuota = REDONDEAR(−PAGO(tasa; meses; monto)); intereses = REDONDEAR.MENOS(saldo × tasa); abono capital = cuota − intereses; saldo = saldo − abono capital − abono extra. Hoy: {s.hoy}. {num(res.plan.length)} filas.</p>
       </div>
     </>
   );

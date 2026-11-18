@@ -1,4 +1,5 @@
-import { SinPermiso, type Actor, type Rol } from "./comun";
+import type { Actor, Rol } from "./comun";
+import { SinPermiso } from "./errores";
 
 export type Accion =
   | "config.editar" | "usuarios.gestionar" | "lote.editar" | "proyecto.crear" | "cliente.crear"

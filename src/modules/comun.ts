@@ -8,24 +8,7 @@ export type Actor = { usuarioId: string; rol: Rol; nombre?: string };
 /** Actor interno para render y tareas del sistema (solo lectura). */
 export const SISTEMA: Actor = { usuarioId: "sistema", rol: "contabilidad" };
 
-export class ErrorNegocio extends Error {
-  constructor(mensaje: string) {
-    super(mensaje);
-    this.name = "ErrorNegocio";
-  }
-}
-export class SinPermiso extends ErrorNegocio {
-  constructor(mensaje: string) {
-    super(mensaje);
-    this.name = "SinPermiso";
-  }
-}
-export class NoEncontrado extends ErrorNegocio {
-  constructor(mensaje: string) {
-    super(mensaje);
-    this.name = "NoEncontrado";
-  }
-}
+export { ErrorNegocio, NoEncontrado, SinPermiso } from "./errores";
 
 /** Ejecuta `fn` en una transacción e inserta la fila de bitácora en la misma transacción. */
 export async function conAuditoria<T>(

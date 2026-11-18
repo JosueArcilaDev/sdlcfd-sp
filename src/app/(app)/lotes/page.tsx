@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useState } from "react";
 import { cop, num } from "@/lib/format";
 import { useStore } from "@/lib/store";
-import { PROYECTO } from "@/config/empresa";
 import type { EstadoLote } from "@/lib/types";
 import { BadgeLote, Card, PageHeader, inputCls } from "@/components/ui";
 
@@ -17,7 +16,7 @@ export default function Lotes() {
 
   return (
     <>
-      <PageHeader title="Lotes" subtitle={`${PROYECTO.nombre} · ${s.lotes.length} lotes · matrícula global ${PROYECTO.matriculaGlobal}`} />
+      <PageHeader title="Lotes" subtitle={`${s.proyecto.nombre} · ${s.lotes.length} lotes · matrícula global ${s.proyecto.matriculaGlobal}`} />
       <Card>
         <div className="mb-4 flex flex-wrap gap-3">
           <select className={`${inputCls} max-w-48`} value={mz} onChange={(e) => setMz(e.target.value)}>
@@ -52,7 +51,7 @@ export default function Lotes() {
                     <td className="pl-4 text-black/55">{l.matricula}</td>
                     <td className="text-right font-semibold">{cop(l.precio)}</td>
                     <td className="pl-4"><BadgeLote estado={s.estadoLote(l)} /></td>
-                    <td>{cli ? (v ? <Link href={`/ventas/${v.id}`} className="hover:underline">{cli.nombre}</Link> : cli.nombre) : <span className="text-black/30">—</span>}</td>
+                    <td>{cli ? (v ? <Link href={`/ventas/${v.id}`} className="hover:underline">{cli.nombre}</Link> : cli.nombre) : sep ? <span className="text-black/50">Separado (otro asesor)</span> : <span className="text-black/30">—</span>}</td>
                     <td className="text-right"><Link href={`/lotes/${l.id}/ficha`} className="text-xs font-semibold text-brand-700 hover:underline">Ficha</Link></td>
                   </tr>
                 );
