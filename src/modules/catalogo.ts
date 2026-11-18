@@ -1,9 +1,10 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { cliente, empresa, lote, proyecto } from "../db/schema";
+import { cliente, empresa, lote, proyecto, separacion, ventaLote } from "../db/schema";
 import type { Db } from "../db/schema";
+import { addDays } from "../lib/finance";
 import type { Cliente, Lote } from "../lib/types";
-import { conAuditoria, ErrorNegocio, NoEncontrado, type Actor } from "./comun";
+import { conAuditoria, ErrorNegocio, NoEncontrado, SinPermiso, type Actor } from "./comun";
 import { exigir } from "./permisos";
 
 /** Valida con Zod y convierte el ZodError en un ErrorNegocio legible. */
@@ -158,4 +159,60 @@ export async function crearCliente(db: Db, actor: Actor, input: Omit<Cliente, "i
     if (esViolacionUnica(e)) throw new ErrorNegocio("Ya existe un cliente con ese documento");
     throw e;
   }
+}
+
+const SeparacionSchema = z.object({
+  proyectoId: z.string().min(1),
+  codigo: texto,
+  clienteId: z.string().min(1),
+  valor: z.number().int().min(0),
+  hoy: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "debe ser AAAA-MM-DD"),
+});
+export type SeparacionInput = z.infer<typeof SeparacionSchema>;
+
+async function buscarLote(tx: Db, proyectoId: string, codigo: string) {
+  const [l] = await tx.select().from(lote).where(and(eq(lote.proyectoId, proyectoId), eq(lote.codigo, codigo)));
+  if (!l) throw new NoEncontrado(`Lote ${codigo} no encontrado`);
+  return l;
+}
+
+export async function separarLote(db: Db, actor: Actor, input: SeparacionInput): Promise<{ id: string }> {
+  exigir(actor, "separar");
+  const d = validar(SeparacionSchema, input);
+  try {
+    return await conAuditoria(db, actor, { accion: "separarLote", entidad: "separacion" }, async (tx) => {
+      const l = await buscarLote(tx, d.proyectoId, d.codigo);
+      if (l.bloqueado) throw new ErrorNegocio(`El lote ${d.codigo} ya está bloqueado`);
+      const [vendido] = await tx.select({ id: ventaLote.id }).from(ventaLote).where(and(eq(ventaLote.loteId, l.id), eq(ventaLote.activa, true)));
+      if (vendido) throw new ErrorNegocio(`El lote ${d.codigo} ya está vendido`);
+      const [separado] = await tx.select({ id: separacion.id }).from(separacion).where(and(eq(separacion.loteId, l.id), eq(separacion.estado, "activa")));
+      if (separado) throw new ErrorNegocio(`El lote ${d.codigo} ya está separado`);
+      const [p] = await tx.select({ condiciones: proyecto.condiciones }).from(proyecto).where(eq(proyecto.id, d.proyectoId));
+      const fila = {
+        loteId: l.id, clienteId: d.clienteId, asesorId: actor.usuarioId, fecha: d.hoy, valor: d.valor,
+        vence: addDays(d.hoy, p.condiciones.diasSeparacion), estado: "activa" as const,
+      };
+      const [s] = await tx.insert(separacion).values(fila).returning({ id: separacion.id });
+      return { resultado: { id: s.id }, entidadId: s.id, despues: { ...fila, codigo: d.codigo } };
+    });
+  } catch (e) {
+    // Carrera: el índice parcial único (separacion_lote_activa_uq) rechazó la segunda separación.
+    if (esViolacionUnica(e)) throw new ErrorNegocio(`El lote ${d.codigo} ya está separado`);
+    throw e;
+  }
+}
+
+export async function liberarSeparacion(db: Db, actor: Actor, input: { proyectoId: string; codigo: string }): Promise<void> {
+  exigir(actor, "separar");
+  const d = validar(z.object({ proyectoId: z.string().min(1), codigo: texto }), input);
+  await conAuditoria(db, actor, { accion: "liberarSeparacion", entidad: "separacion" }, async (tx) => {
+    const l = await buscarLote(tx, d.proyectoId, d.codigo);
+    const [s] = await tx.select().from(separacion).where(and(eq(separacion.loteId, l.id), eq(separacion.estado, "activa")));
+    if (!s) throw new ErrorNegocio(`El lote ${d.codigo} no tiene una separación activa`);
+    if (actor.rol !== "gerencia" && s.asesorId !== actor.usuarioId) {
+      throw new SinPermiso("Solo el asesor que separó el lote o gerencia puede liberarlo");
+    }
+    await tx.update(separacion).set({ estado: "liberada" }).where(eq(separacion.id, s.id));
+    return { resultado: undefined, entidadId: s.id, antes: { estado: "activa" }, despues: { estado: "liberada" } };
+  });
 }
