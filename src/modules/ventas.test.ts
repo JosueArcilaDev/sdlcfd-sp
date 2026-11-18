@@ -3,10 +3,11 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { aplicacion, bitacora, cliente, documento, lote, pago, planVersion, separacion, venta, ventaLote } from "../db/schema";
 import { clienteMin, montarVentaR16 } from "../db/fixtures";
-import { SinPermiso, type Actor } from "./comun";
+import { ErrorNegocio, NoEncontrado, SinPermiso, type Actor } from "./comun";
 import { restriccionViolada, separarLote } from "./catalogo";
 import { cuotasVenta, planVigente } from "./plan";
-import { crearVenta } from "./ventas";
+import { crearVenta, refinanciarVenta } from "./ventas";
+import { refinanciar } from "../lib/finance";
 
 const asesor: Actor = { usuarioId: "asesor-a", rol: "asesor" };
 const HOY = "2024-10-11";
@@ -122,5 +123,74 @@ describe("crearVenta", () => {
     await expect(
       crearVenta(db, { usuarioId: "conta", rol: "contabilidad" }, { ...ventaR16, hoy: HOY, claveIdempotencia: uuid() }),
     ).rejects.toBeInstanceOf(SinPermiso);
+  });
+});
+
+describe("refinanciarVenta", () => {
+  const gerente: Actor = { usuarioId: "gerente-g", rol: "gerencia" };
+  const cartera: Actor = { usuarioId: "cartera-c", rol: "cartera" };
+  const input = { tasaMensual: 0.015, plazo: 48, fechaDesembolso: "2025-01-12", capitalizarIntereses: true, hoy: "2025-01-12" };
+
+  async function crear() {
+    const m = await montarVentaR16();
+    const { ventaId } = await crearVenta(m.db, asesor, { ...m.ventaR16, hoy: HOY, claveIdempotencia: uuid() });
+    return { ...m, ventaId };
+  }
+
+  it("2 cuotas vencidas, capitalizando: base del motor, iniciales intactas, OT-001, versión 2 vigente", async () => {
+    const { db, ventaId } = await crear();
+    const antes = await cuotasVenta(db, ventaId);
+    const esperado = refinanciar(antes.filter((c) => c.tipo === "cuota"), input);
+    expect(esperado.base).toBeGreaterThan(0);
+
+    const { otrosi } = await refinanciarVenta(db, gerente, { ventaId, input });
+    expect(otrosi).toBe("OT-001");
+
+    const versiones = await db.select().from(planVersion).where(eq(planVersion.ventaId, ventaId)).orderBy(planVersion.version);
+    expect(versiones.map((v) => [v.version, v.vigente])).toEqual([[1, false], [2, true]]);
+    const v2 = versiones[1];
+    expect(v2).toMatchObject({
+      motivo: "refinanciacion", otrosiNumero: "OT-001", tasaMensual: 0.015, plazo: 48,
+      fechaDesembolso: "2025-01-12", montoBase: esperado.base, creadoPor: "gerente-g",
+      descripcion: "Refinanciación (otrosí): 48 cuotas al 1,50 % mensual, con intereses vencidos capitalizados",
+    });
+    expect(v2.cuotaFija).toBe(esperado.plan[0].interes + esperado.plan[0].capital);
+
+    const despues = await cuotasVenta(db, ventaId);
+    expect(despues.filter((c) => c.tipo === "inicial")).toEqual(antes.filter((c) => c.tipo === "inicial"));
+    expect(despues.filter((c) => c.tipo === "cuota")).toHaveLength(esperado.plan.length);
+
+    const docs = await db.select().from(documento).where(eq(documento.ventaId, ventaId));
+    expect(docs.filter((d) => d.tipo === "otrosi")).toEqual([expect.objectContaining({ numero: "OT-001", pagoId: null })]);
+    const b = await db.select().from(bitacora).where(eq(bitacora.accion, "refinanciarVenta"));
+    expect(b).toEqual([expect.objectContaining({ entidad: "venta", entidadId: ventaId })]);
+  });
+
+  it("cartera → SinPermiso", async () => {
+    const { db, ventaId } = await crear();
+    await expect(refinanciarVenta(db, cartera, { ventaId, input })).rejects.toBeInstanceOf(SinPermiso);
+  });
+
+  it("venta inexistente → NoEncontrado; venta anulada → ErrorNegocio", async () => {
+    const { db, ventaId } = await crear();
+    await expect(refinanciarVenta(db, gerente, { ventaId: uuid(), input })).rejects.toBeInstanceOf(NoEncontrado);
+    await db.update(venta).set({ estado: "anulada" }).where(eq(venta.id, ventaId));
+    await expect(refinanciarVenta(db, gerente, { ventaId, input })).rejects.toBeInstanceOf(ErrorNegocio);
+  });
+
+  it("entrada inválida → error y sin cambios", async () => {
+    const { db, ventaId } = await crear();
+    await expect(refinanciarVenta(db, gerente, { ventaId, input: { ...input, plazo: 0 } })).rejects.toThrow();
+    await expect(refinanciarVenta(db, gerente, { ventaId, input: { ...input, tasaMensual: -1 } })).rejects.toThrow();
+    expect(await db.select().from(planVersion).where(eq(planVersion.ventaId, ventaId))).toHaveLength(1);
+  });
+
+  it("tasa 0 no cambia el modelo; tasa > 0 lo deja en crédito", async () => {
+    const { db, ventaId } = await crear();
+    await db.update(venta).set({ modelo: "sin_interes" }).where(eq(venta.id, ventaId));
+    await refinanciarVenta(db, gerente, { ventaId, input: { ...input, tasaMensual: 0, capitalizarIntereses: false } });
+    expect((await db.select().from(venta).where(eq(venta.id, ventaId)))[0].modelo).toBe("sin_interes");
+    await refinanciarVenta(db, gerente, { ventaId, input });
+    expect((await db.select().from(venta).where(eq(venta.id, ventaId)))[0].modelo).toBe("credito");
   });
 });

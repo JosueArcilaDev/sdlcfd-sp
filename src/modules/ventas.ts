@@ -3,14 +3,15 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { aplicacion, cliente, documento, pago, separacion, venta, ventaLote } from "../db/schema";
 import type { Db } from "../db/schema";
-import { aplicarPago, type Cuota } from "../lib/finance";
+import { aplicarPago, refinanciar, type Cuota, type RefinanciacionInput } from "../lib/finance";
 import { desglosarAplicacion, type FilaAplicacion } from "../lib/finance/aplicaciones";
 import { construirPlan } from "../lib/finance/construir-plan";
 import type { NuevaVentaInput } from "../lib/types";
 import { buscarLote, esViolacionUnica, restriccionViolada, validar } from "./catalogo";
 import { conAuditoria, ErrorNegocio, NoEncontrado, siguienteConsecutivo, type Actor } from "./comun";
 import { exigir } from "./permisos";
-import { crearVersion } from "./plan";
+import { bloquearVenta } from "./pagos";
+import { crearVersion, cuotasVenta } from "./plan";
 
 const texto = z.string().trim().min(1, "es obligatorio");
 const fechaIso = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "debe ser AAAA-MM-DD");
@@ -148,4 +149,57 @@ export async function crearVenta(db: Db, actor: Actor, input: CrearVentaInput): 
     }
     throw e;
   }
+}
+
+const RefinanciacionSchema = z.object({
+  tasaMensual: z.number().finite().min(0),
+  plazo: z.number().int().min(1),
+  fechaDesembolso: fechaIso,
+  capitalizarIntereses: z.boolean(),
+  hoy: fechaIso,
+});
+
+/** Refinanciación por otrosí: rehace las cuotas no pagadas sobre el saldo y guarda una nueva versión del plan. */
+export async function refinanciarVenta(
+  db: Db,
+  actor: Actor,
+  args: { ventaId: string; input: RefinanciacionInput },
+): Promise<{ otrosi: string }> {
+  exigir(actor, "refinanciar");
+  const d = validar(RefinanciacionSchema, args.input);
+  return conAuditoria(db, actor, { accion: "refinanciarVenta", entidad: "venta" }, async (tx) => {
+    const v = await bloquearVenta(tx, args.ventaId);
+    const cuotas = await cuotasVenta(tx, v.id);
+    const soloCuotas = cuotas.filter((c) => c.tipo === "cuota");
+    if (!soloCuotas.some((c) => c.pagado < c.valor)) throw new ErrorNegocio("La venta no tiene saldo para refinanciar");
+
+    let r: ReturnType<typeof refinanciar>;
+    try {
+      r = refinanciar(soloCuotas, d);
+    } catch (e) {
+      throw new ErrorNegocio(e instanceof Error ? e.message : "No se pudo refinanciar");
+    }
+    const nuevas = r.plan.filter((c) => !soloCuotas.some((o) => o.n === c.n && o.pagado >= o.valor));
+    const cuotaFija = nuevas[0] ? nuevas[0].interes + nuevas[0].capital : 0;
+    const otrosi = await siguienteConsecutivo(tx, "otrosi");
+    const descripcion = `Refinanciación (otrosí): ${d.plazo} cuotas al ${(d.tasaMensual * 100).toFixed(2).replace(".", ",")} % mensual${d.capitalizarIntereses ? ", con intereses vencidos capitalizados" : ""}`;
+
+    await crearVersion(
+      tx,
+      v.id,
+      {
+        motivo: "refinanciacion", tasaMensual: d.tasaMensual, plazo: nuevas.length, cuotaFija,
+        fechaDesembolso: d.fechaDesembolso, montoBase: r.base, otrosiNumero: otrosi, descripcion, creadoPor: actor.usuarioId,
+      },
+      [...cuotas.filter((c) => c.tipo === "inicial"), ...r.plan],
+    );
+    if (d.tasaMensual > 0) await tx.update(venta).set({ modelo: "credito" }).where(eq(venta.id, v.id));
+    await tx.insert(documento).values({ tipo: "otrosi", numero: otrosi, ventaId: v.id });
+
+    return {
+      resultado: { otrosi },
+      entidadId: v.id,
+      despues: { otrosi, base: r.base, tasaMensual: d.tasaMensual, plazo: nuevas.length, cuotaFija, capitalizarIntereses: d.capitalizarIntereses },
+    };
+  });
 }

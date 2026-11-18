@@ -40,7 +40,7 @@ async function pagoPorClave(db: Db, clave: string): Promise<Resultado | undefine
 }
 
 /** Bloquea la venta (serializa pagos concurrentes) y verifica que admita movimientos. */
-async function bloquearVenta(tx: Db, ventaId: string) {
+export async function bloquearVenta(tx: Db, ventaId: string) {
   const [v] = await tx.select().from(venta).where(eq(venta.id, ventaId)).for("update");
   if (!v) throw new NoEncontrado("Venta no encontrada");
   if (v.estado === "anulada") throw new ErrorNegocio("La venta está anulada");
