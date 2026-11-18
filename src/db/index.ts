@@ -7,19 +7,23 @@ import { configDb } from "./driver";
 import * as schema from "./schema";
 import type { Db } from "./schema";
 
-let instancia: Db | undefined;
+/**
+ * La instancia vive en `globalThis`: en `next dev` el HMR puede reevaluar este módulo, y dos PGlite abiertos
+ * sobre el mismo directorio lo corromperían.
+ */
+const cache = globalThis as unknown as { __sdlcfdDb?: Db };
 
 /** Crea la conexión la primera vez que se pide (no al importar: `next build` corre con NODE_ENV=production). */
 export function getDb(): Db {
-  if (instancia) return instancia;
+  if (cache.__sdlcfdDb) return cache.__sdlcfdDb;
   const cfg = configDb(env.DATABASE_URL);
   if (cfg.modo === "pglite") {
-    instancia = drizzlePglite(cfg.directorio, { schema, casing: "snake_case" }) as unknown as Db;
+    cache.__sdlcfdDb = drizzlePglite(cfg.directorio, { schema, casing: "snake_case" }) as unknown as Db;
   } else {
     neonConfig.webSocketConstructor = ws;
-    instancia = drizzleNeon(new Pool({ connectionString: cfg.url }), { schema, casing: "snake_case" }) as unknown as Db;
+    cache.__sdlcfdDb = drizzleNeon(new Pool({ connectionString: cfg.url }), { schema, casing: "snake_case" }) as unknown as Db;
   }
-  return instancia;
+  return cache.__sdlcfdDb;
 }
 
 /** `db` de lectura diferida: se conecta al usar la primera propiedad. */

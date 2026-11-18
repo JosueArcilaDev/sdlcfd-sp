@@ -2,7 +2,7 @@
   "name": "sdlcfd-sp",
   "version": "0.1.0",
   "private": true,
-  "description": "SDLCFD SP — prototipo frontend (datos simulados) del software de lotificación con financiación directa",
+  "description": "SDLCFD SP — software de lotificación con financiación directa",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -26,6 +26,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "1.64.1",
     "@tailwindcss/postcss": "4.1.13",
     "@types/node": "22.18.6",
     "@types/react": "19.1.13",
