@@ -306,3 +306,6 @@ export const bitacora = pgTable("bitacora", {
 
 /** Base de datos tipada con el esquema; la comparten producción (Neon) y pruebas (PGlite). */
 export type Db = PgDatabase<PgQueryResultHKT, typeof import("./schema")>;
+
+/** Tablas de Better Auth (usuario/sesión/cuenta/verificación). */
+export * from "./auth-schema";
