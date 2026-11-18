@@ -1,3 +1,4 @@
+import type { Rol } from "../modules/comun";
 import type { Cuota, Modelo } from "./finance";
 
 export type EstadoLote = "disponible" | "separado" | "vendido" | "bloqueado";
@@ -22,6 +23,8 @@ export interface Lote {
   matricula: string;
   nomenclatura: string;
   bloqueado?: boolean;
+  /** Calculado en el servidor (cargarDatos) para todos los lotes, sin importar la visibilidad de ventas. */
+  estado?: EstadoLote;
 }
 
 export interface Cliente {
@@ -46,7 +49,7 @@ export interface Separacion {
   vence: string;
 }
 
-export type TipoPago = "inicial" | "cuota" | "abono_extra" | "gastos_admin";
+export type TipoPago = "inicial" | "cuota" | "abono_extra" | "gastos_admin" | "reverso";
 export type MedioPago = "efectivo" | "transferencia" | "consignacion";
 
 export interface Pago {
@@ -60,11 +63,14 @@ export interface Pago {
   mora?: number;
   intereses?: number;
   capital?: number;
+  estado: "vigente" | "reversado";
+  reversaDe?: string;
+  documentoId?: string;
 }
 
 export interface EventoVenta {
   fecha: string;
-  tipo: "venta" | "abono_extra" | "refinanciacion";
+  tipo: "venta" | "abono_extra" | "refinanciacion" | "reverso";
   descripcion: string;
   planAnterior?: Cuota[];
 }
@@ -104,3 +110,60 @@ export interface NuevaVentaInput {
   gastosAdmin: number;
   medio: MedioPago;
 }
+
+export interface Empresa {
+  razonSocial: string;
+  nit: string;
+  representanteLegal: string;
+  cedulaRepresentante: string;
+  cedulaRepresentanteExpedida: string;
+  direccion: string;
+  ciudadFirma: string;
+  cuentaRecaudo: string;
+  notaria: string;
+}
+
+export interface Proyecto {
+  id: string;
+  nombre: string;
+  nombreDocs: string;
+  ubicacion: string;
+  municipio: string;
+  licencia: string;
+  matriculaGlobal: string;
+  cedulaCatastralGlobal: string;
+}
+
+export interface Condiciones {
+  tasaMensual: number;
+  plazoMeses: number;
+  gastosAdministrativos: number;
+  arrasPct: number;
+  clausulaPenalPct: number;
+  tasaMoraMensual: number;
+  diasSeparacion: number;
+}
+
+export interface Urbanismo {
+  anden: number;
+  zonaVerde: number;
+  calzada: number;
+}
+
+export type Usuario = { id: string; nombre: string; rol: Rol };
+
+/** Foto de lectura del proyecto para la UI, ya filtrada según el rol del usuario. */
+export type Datos = {
+  hoy: string;
+  usuario: Usuario;
+  empresa: Empresa;
+  proyecto: Proyecto;
+  proyectos: { id: string; nombre: string }[];
+  condiciones: Condiciones;
+  urbanismo: Urbanismo;
+  planoSvg: string;
+  lotes: Lote[];
+  clientes: Cliente[];
+  ventas: Venta[];
+  separaciones: Separacion[];
+};

@@ -3,7 +3,7 @@ import { bitacora, consecutivo } from "../db/schema";
 import type { Db } from "../db/schema";
 
 export type Rol = "gerencia" | "asesor" | "cartera" | "contabilidad";
-export type Actor = { usuarioId: string; rol: Rol };
+export type Actor = { usuarioId: string; rol: Rol; nombre?: string };
 
 /** Actor interno para render y tareas del sistema (solo lectura). */
 export const SISTEMA: Actor = { usuarioId: "sistema", rol: "contabilidad" };

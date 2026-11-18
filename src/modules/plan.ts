@@ -1,5 +1,5 @@
 /** Helpers del plan de pagos versionado de una venta (compartidos por ventas, pagos y refinanciación). */
-import { and, asc, eq, max } from "drizzle-orm";
+import { and, asc, eq, inArray, max } from "drizzle-orm";
 import { aplicacion, cuota, planVersion } from "../db/schema";
 import type { Db } from "../db/schema";
 import type { Cuota } from "../lib/finance";
@@ -52,4 +52,32 @@ export async function crearVersion(tx: Db, ventaId: string, datos: DatosVersion,
   const filas = aFilas(cuotas);
   if (filas.length) await tx.insert(cuota).values(filas.map((f, orden) => ({ ...f, planVersionId: v.id, orden })));
   return v.id;
+}
+
+export type PlanDeVenta = { version: PlanVersionRow; filas: FilaCuota[] };
+
+/** Todas las versiones del plan (con sus filas) de varias ventas en 2 consultas; por venta, ordenadas por versión. */
+export async function planesDeVentas(tx: Db, ventaIds: string[]): Promise<Map<string, PlanDeVenta[]>> {
+  const out = new Map<string, PlanDeVenta[]>();
+  if (!ventaIds.length) return out;
+  const versiones = await tx.select().from(planVersion).where(inArray(planVersion.ventaId, ventaIds)).orderBy(asc(planVersion.version));
+  const rows = versiones.length
+    ? await tx.select().from(cuota).where(inArray(cuota.planVersionId, versiones.map((v) => v.id))).orderBy(asc(cuota.orden))
+    : [];
+  const porVersion = new Map<string, FilaCuota[]>();
+  for (const r of rows) {
+    const fila: FilaCuota = {
+      n: r.n, etiqueta: r.etiqueta, tipo: r.tipo as FilaCuota["tipo"], fecha: r.fecha,
+      interes: r.interes, capital: r.capital, abonoExtra: r.abonoExtra, valor: r.valor, saldo: r.saldo,
+    };
+    const lista = porVersion.get(r.planVersionId);
+    if (lista) lista.push(fila);
+    else porVersion.set(r.planVersionId, [fila]);
+  }
+  for (const version of versiones) {
+    const lista = out.get(version.ventaId) ?? [];
+    lista.push({ version, filas: porVersion.get(version.id) ?? [] });
+    out.set(version.ventaId, lista);
+  }
+  return out;
 }

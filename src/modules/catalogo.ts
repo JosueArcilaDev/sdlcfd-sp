@@ -160,7 +160,7 @@ export async function crearCliente(db: Db, actor: Actor, input: Omit<Cliente, "i
     return await conAuditoria(db, actor, { accion: "crearCliente", entidad: "cliente" }, async (tx) => {
       const [dup] = await tx.select({ id: cliente.id }).from(cliente).where(eq(cliente.documento, datos.documento));
       if (dup) throw new ErrorNegocio("Ya existe un cliente con ese documento");
-      const [c] = await tx.insert(cliente).values(datos).returning({ id: cliente.id });
+      const [c] = await tx.insert(cliente).values({ ...datos, creadoPor: actor.usuarioId }).returning({ id: cliente.id });
       return { resultado: { id: c.id }, entidadId: c.id, despues: datos };
     });
   } catch (e) {

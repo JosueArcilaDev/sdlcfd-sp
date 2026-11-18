@@ -39,7 +39,7 @@ export { construirPlan };
 
 function reducer(state: State, action: Action): State {
   let recibo = state.recibo;
-  const nuevoPago = (p: Omit<Pago, "id" | "recibo">): Pago => ({ ...p, id: `pg${Date.now()}-${recibo}`, recibo: `RC-${++recibo}` });
+  const nuevoPago = (p: Omit<Pago, "id" | "recibo" | "estado">): Pago => ({ ...p, estado: "vigente", id: `pg${Date.now()}-${recibo}`, recibo: `RC-${++recibo}` });
   const updVenta = (id: string, fn: (v: Venta) => Venta): State => {
     const ventas = state.ventas.map((v) => (v.id === id ? fn(v) : v));
     return { ...state, ventas, recibo };

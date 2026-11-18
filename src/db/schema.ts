@@ -115,6 +115,7 @@ export const cliente = pgTable(
     aceptaWhatsapp: boolean().notNull().default(false),
     aceptaSms: boolean().notNull().default(false),
     aceptaCorreo: boolean().notNull().default(false),
+    creadoPor: text(),
     creadoAt: creadoAt(),
   },
   (t) => [unique("cliente_documento_uq").on(t.documento), check("cliente_genero_ck", sql`${t.genero} in ('F','M')`)],

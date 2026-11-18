@@ -1,0 +1,1 @@
+ALTER TABLE "cliente" ADD COLUMN "creado_por" text;

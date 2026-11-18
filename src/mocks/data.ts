@@ -149,7 +149,7 @@ function crearVenta(s: Semilla, i: number): Venta {
 
   const pagos: Pago[] = [];
   const medio = s.medio ?? (rnd() > 0.5 ? "efectivo" : "transferencia");
-  pagos.push({ id: `p${i}-g`, recibo: recibo(), fecha: s.fecha, monto: CONDICIONES.gastosAdministrativos, tipo: "gastos_admin", medio, aplicadoA: "Gastos administrativos" });
+  pagos.push({ id: `p${i}-g`, recibo: recibo(), fecha: s.fecha, monto: CONDICIONES.gastosAdministrativos, tipo: "gastos_admin", medio, aplicadoA: "Gastos administrativos", estado: "vigente" });
 
   let todo = [...iniciales, ...plan];
   const vencidas = todo.filter((c) => c.fecha <= HOY);
@@ -159,7 +159,7 @@ function crearVenta(s: Semilla, i: number): Venta {
       const [, monto] = s.extra;
       const planNuevo = abonoExtra(todo.filter((x) => x.tipo === "cuota"), monto, tasa, cuotaFija);
       todo = [...todo.filter((x) => x.tipo === "inicial"), ...planNuevo];
-      pagos.push({ id: `p${i}-x`, recibo: recibo(), fecha: addDays(c.fecha, -2), monto, tipo: "abono_extra", medio, aplicadoA: `Abono extra en cuota ${c.n}`, capital: monto });
+      pagos.push({ id: `p${i}-x`, recibo: recibo(), fecha: addDays(c.fecha, -2), monto, tipo: "abono_extra", medio, aplicadoA: `Abono extra en cuota ${c.n}`, capital: monto, estado: "vigente" });
     }
     const actual = todo.find((x) => x.etiqueta === c.etiqueta && x.tipo === c.tipo);
     if (!actual) return;
@@ -168,7 +168,7 @@ function crearVenta(s: Semilla, i: number): Venta {
     const fecha = c.tipo === "inicial" ? c.fecha : addDays(c.fecha, -Math.floor(rnd() * 5));
     const r = aplicarPago(todo, falta, fecha, 0);
     todo = r.cuotas;
-    pagos.push({ id: `p${i}-${k}`, recibo: recibo(), fecha, monto: falta, tipo: c.tipo === "inicial" ? "inicial" : "cuota", medio, aplicadoA: r.detalle.join(", "), intereses: r.intereses, capital: r.capital });
+    pagos.push({ id: `p${i}-${k}`, recibo: recibo(), fecha, monto: falta, tipo: c.tipo === "inicial" ? "inicial" : "cuota", medio, aplicadoA: r.detalle.join(", "), intereses: r.intereses, capital: r.capital, estado: "vigente" });
   });
 
   return {

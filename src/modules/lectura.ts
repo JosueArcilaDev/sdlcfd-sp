@@ -1,0 +1,196 @@
+/** Snapshot de lectura para la UI: arma `Datos` (forma del store del prototipo) desde la BD, filtrado por rol. */
+import { and, asc, eq, inArray, or } from "drizzle-orm";
+import { aplicacion, cliente, documento, empresa, lote, pago, proyecto, separacion, venta, ventaLote } from "../db/schema";
+import type { Db } from "../db/schema";
+import { EMPRESA } from "../config/empresa";
+import type { Cuota } from "../lib/finance";
+import { armarCuotas } from "../lib/finance/aplicaciones";
+import { hoyBogota } from "../lib/fecha";
+import type { Cliente, Datos, EstadoLote, EventoVenta, Lote, Pago, Separacion, Venta } from "../lib/types";
+import { NoEncontrado, type Actor } from "./comun";
+import { planesDeVentas } from "./plan";
+import { puede } from "./permisos";
+
+type VentaRow = typeof venta.$inferSelect;
+
+const enLotes = <T>(ids: string[], fn: (ids: string[]) => Promise<T[]>) => (ids.length ? fn(ids) : Promise.resolve([] as T[]));
+
+/** Construye las `Venta` de la UI para un conjunto de ventas con consultas por lote (sin N+1 por venta). */
+async function construirVentas(db: Db, filas: VentaRow[]): Promise<Venta[]> {
+  const ids = filas.map((v) => v.id);
+  const [planes, lotesVenta, pagos, aps, docs] = await Promise.all([
+    planesDeVentas(db, ids),
+    enLotes(ids, (x) =>
+      db.select({ ventaId: ventaLote.ventaId, codigo: lote.codigo }).from(ventaLote).innerJoin(lote, eq(lote.id, ventaLote.loteId))
+        .where(and(inArray(ventaLote.ventaId, x), eq(ventaLote.activa, true))).orderBy(asc(lote.codigo)),
+    ),
+    enLotes(ids, (x) => db.select().from(pago).where(inArray(pago.ventaId, x)).orderBy(asc(pago.fecha), asc(pago.creadoAt))),
+    enLotes(ids, (x) => db.select().from(aplicacion).where(inArray(aplicacion.ventaId, x))),
+    enLotes(ids, (x) => db.select({ id: documento.id, pagoId: documento.pagoId }).from(documento).where(and(inArray(documento.ventaId, x), eq(documento.tipo, "recibo")))),
+  ]);
+
+  const codigosPorVenta = new Map<string, string[]>();
+  for (const l of lotesVenta) codigosPorVenta.set(l.ventaId, [...(codigosPorVenta.get(l.ventaId) ?? []), l.codigo]);
+  const docPorPago = new Map(docs.filter((d) => d.pagoId).map((d) => [d.pagoId!, d.id]));
+  const apsPorPago = new Map<string, typeof aps>();
+  const apsPorVenta = new Map<string, typeof aps>();
+  for (const a of aps) {
+    apsPorPago.set(a.pagoId, [...(apsPorPago.get(a.pagoId) ?? []), a]);
+    apsPorVenta.set(a.ventaId, [...(apsPorVenta.get(a.ventaId) ?? []), a]);
+  }
+  const pagosPorVenta = new Map<string, typeof pagos>();
+  for (const p of pagos) pagosPorVenta.set(p.ventaId, [...(pagosPorVenta.get(p.ventaId) ?? []), p]);
+
+  return filas.map((v): Venta => {
+    const versiones = planes.get(v.id) ?? [];
+    const vigente = versiones.find((x) => x.version.vigente);
+    if (!vigente) throw new NoEncontrado("La venta no tiene plan vigente");
+    const apsVenta = apsPorVenta.get(v.id) ?? [];
+    const cuotas = armarCuotas(vigente.filas, apsVenta);
+
+    const eventos: EventoVenta[] = versiones.map(({ version }, k) => {
+      const evento: EventoVenta = {
+        fecha: hoyBogota(version.creadoAt),
+        tipo: version.motivo,
+        descripcion: version.descripcion,
+      };
+      if (k > 0) {
+        // Plan N-1 con lo pagado hasta justo antes de crearse la versión N (aplicaciones anteriores a su creado_at).
+        const previas = apsVenta.filter((a) => a.creadoAt < version.creadoAt);
+        evento.planAnterior = armarCuotas(versiones[k - 1].filas, previas).filter((c: Cuota) => c.tipo === "cuota");
+      }
+      return evento;
+    });
+
+    const pagosUi: Pago[] = (pagosPorVenta.get(v.id) ?? []).map((p) => {
+      const suma = (...conceptos: string[]) =>
+        (apsPorPago.get(p.id) ?? []).filter((a) => conceptos.includes(a.concepto)).reduce((s, a) => s + a.valor, 0);
+      return {
+        id: p.id,
+        recibo: p.recibo,
+        fecha: p.fecha,
+        monto: p.monto,
+        tipo: p.tipo,
+        medio: p.medio,
+        aplicadoA: p.aplicadoA,
+        mora: suma("mora"),
+        intereses: suma("interes"),
+        capital: suma("capital", "abono_extra"),
+        estado: p.estado,
+        ...(p.reversaDe ? { reversaDe: p.reversaDe } : {}),
+        ...(docPorPago.has(p.id) ? { documentoId: docPorPago.get(p.id) } : {}),
+      };
+    });
+
+    return {
+      id: v.id,
+      codigo: v.codigo,
+      clienteId: v.clienteId,
+      loteIds: codigosPorVenta.get(v.id) ?? [],
+      fecha: v.fecha,
+      precio: v.precio,
+      descuento: v.descuento,
+      modelo: v.modelo,
+      iniciales: cuotas.filter((c) => c.tipo === "inicial"),
+      plan: cuotas.filter((c) => c.tipo === "cuota"),
+      montoCredito: versiones[0].version.montoBase,
+      tasaMensual: vigente.version.tasaMensual,
+      plazo: vigente.version.plazo,
+      cuotaFija: vigente.version.cuotaFija,
+      fechaDesembolso: vigente.version.fechaDesembolso,
+      gastosAdmin: v.gastosAdmin,
+      pagos: pagosUi,
+      eventos,
+    };
+  });
+}
+
+/** Una venta; `NoEncontrado` si no existe o si el asesor no es su dueño. */
+export async function cargarVenta(db: Db, actor: Actor, ventaId: string): Promise<Venta> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ventaId)) throw new NoEncontrado("Venta no encontrada");
+  const [v] = await db.select().from(venta).where(eq(venta.id, ventaId));
+  if (!v || (!puede(actor.rol, "ventas.ver_todas") && v.asesorId !== actor.usuarioId)) throw new NoEncontrado("Venta no encontrada");
+  return (await construirVentas(db, [v]))[0];
+}
+
+/**
+ * Datos de un proyecto para la UI. Gerencia, cartera y contabilidad ven todo; el asesor solo sus ventas,
+ * los clientes de ellas, de sus separaciones o creados por él. Los lotes llevan `estado` calculado en el
+ * servidor sobre todas las ventas y separaciones, de modo que el mapa es correcto para el asesor.
+ */
+export async function cargarDatos(db: Db, actor: Actor, proyectoId: string, hoy: string): Promise<Datos> {
+  const [p] = await db.select().from(proyecto).where(eq(proyecto.id, proyectoId));
+  if (!p) throw new NoEncontrado("Proyecto no encontrado");
+  const todo = puede(actor.rol, "ventas.ver_todas");
+
+  const [emp, proyectos, lotes, ventasTodas, vendidos, seps] = await Promise.all([
+    db.select().from(empresa).limit(1),
+    db.select({ id: proyecto.id, nombre: proyecto.nombre }).from(proyecto).where(eq(proyecto.activo, true)).orderBy(asc(proyecto.nombre)),
+    db.select().from(lote).where(eq(lote.proyectoId, proyectoId)).orderBy(asc(lote.manzana), asc(lote.numero)),
+    db.select().from(venta).where(eq(venta.proyectoId, proyectoId)).orderBy(asc(venta.creadoAt)),
+    db.select({ loteId: ventaLote.loteId }).from(ventaLote).innerJoin(venta, eq(venta.id, ventaLote.ventaId))
+      .where(and(eq(venta.proyectoId, proyectoId), eq(ventaLote.activa, true))),
+    db.select({ s: separacion, codigo: lote.codigo }).from(separacion).innerJoin(lote, eq(lote.id, separacion.loteId))
+      .where(and(eq(lote.proyectoId, proyectoId), eq(separacion.estado, "activa"))).orderBy(asc(separacion.creadoAt)),
+  ]);
+  const e = emp[0] ?? EMPRESA;
+
+  const vendidosIds = new Set(vendidos.map((v) => v.loteId));
+  const separadosIds = new Set(seps.map((s) => s.s.loteId));
+  const lotesUi: Lote[] = lotes.map((l) => {
+    const estado: EstadoLote = vendidosIds.has(l.id) ? "vendido" : separadosIds.has(l.id) ? "separado" : l.bloqueado ? "bloqueado" : "disponible";
+    return {
+      id: l.codigo, manzana: l.manzana, numero: l.numero, area: l.area, frente: l.frente, fondo: l.fondo, esquinero: l.esquinero,
+      precio: l.precio, linderos: l.linderos, matricula: l.matricula, nomenclatura: l.nomenclatura, bloqueado: l.bloqueado, estado,
+    };
+  });
+
+  const ventasVisibles = ventasTodas.filter((v) => v.estado !== "anulada" && (todo || v.asesorId === actor.usuarioId));
+  const ventas = await construirVentas(db, ventasVisibles);
+
+  const propias = seps.filter((x) => todo || x.s.asesorId === actor.usuarioId);
+  const separaciones: Separacion[] = seps.map(({ s, codigo }) => ({
+    loteId: codigo,
+    clienteId: todo || s.asesorId === actor.usuarioId ? s.clienteId : "",
+    fecha: s.fecha,
+    valor: s.valor,
+    vence: s.vence,
+  }));
+
+  let filasCliente;
+  if (todo) filasCliente = await db.select().from(cliente).orderBy(asc(cliente.nombre));
+  else {
+    const visibles = [...new Set([...ventasVisibles.map((v) => v.clienteId), ...propias.map((x) => x.s.clienteId)])];
+    filasCliente = await db
+      .select()
+      .from(cliente)
+      .where(visibles.length ? or(inArray(cliente.id, visibles), eq(cliente.creadoPor, actor.usuarioId)) : eq(cliente.creadoPor, actor.usuarioId))
+      .orderBy(asc(cliente.nombre));
+  }
+  const clientes: Cliente[] = filasCliente.map((c) => ({
+    id: c.id, nombre: c.nombre, genero: c.genero, documento: c.documento, expedida: c.expedida, estadoCivil: c.estadoCivil,
+    direccion: c.direccion, telefono: c.telefono, celular: c.celular, email: c.email, ciudad: c.ciudad,
+  }));
+
+  return {
+    hoy,
+    usuario: { id: actor.usuarioId, nombre: actor.nombre ?? "", rol: actor.rol },
+    empresa: {
+      razonSocial: e.razonSocial, nit: e.nit, representanteLegal: e.representanteLegal, cedulaRepresentante: e.cedulaRepresentante,
+      cedulaRepresentanteExpedida: e.cedulaRepresentanteExpedida, direccion: e.direccion, ciudadFirma: e.ciudadFirma,
+      cuentaRecaudo: e.cuentaRecaudo, notaria: e.notaria,
+    },
+    proyecto: {
+      id: p.id, nombre: p.nombre, nombreDocs: p.nombreDocs, ubicacion: p.ubicacion, municipio: p.municipio, licencia: p.licencia,
+      matriculaGlobal: p.matriculaGlobal, cedulaCatastralGlobal: p.cedulaCatastralGlobal,
+    },
+    proyectos,
+    condiciones: p.condiciones,
+    urbanismo: p.urbanismo,
+    planoSvg: p.planoSvg ?? "",
+    lotes: lotesUi,
+    clientes,
+    ventas,
+    separaciones,
+  };
+}
