@@ -1,0 +1,34 @@
+import { Pool, neonConfig } from "@neondatabase/serverless";
+import { drizzle as drizzleNeon } from "drizzle-orm/neon-serverless";
+import { drizzle as drizzlePglite } from "drizzle-orm/pglite";
+import ws from "ws";
+import { env } from "../env";
+import { configDb } from "./driver";
+import * as schema from "./schema";
+import type { Db } from "./schema";
+
+let instancia: Db | undefined;
+
+/** Crea la conexión la primera vez que se pide (no al importar: `next build` corre con NODE_ENV=production). */
+export function getDb(): Db {
+  if (instancia) return instancia;
+  const cfg = configDb(env.DATABASE_URL);
+  if (cfg.modo === "pglite") {
+    instancia = drizzlePglite(cfg.directorio, { schema, casing: "snake_case" }) as unknown as Db;
+  } else {
+    neonConfig.webSocketConstructor = ws;
+    instancia = drizzleNeon(new Pool({ connectionString: cfg.url }), { schema, casing: "snake_case" }) as unknown as Db;
+  }
+  return instancia;
+}
+
+/** `db` de lectura diferida: se conecta al usar la primera propiedad. */
+export const db: Db = new Proxy({} as Db, {
+  get(_, propiedad) {
+    const real = getDb();
+    const valor = Reflect.get(real, propiedad, real);
+    return typeof valor === "function" ? valor.bind(real) : valor;
+  },
+});
+
+export type { Db };
