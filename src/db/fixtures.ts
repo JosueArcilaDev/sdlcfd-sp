@@ -1,5 +1,6 @@
 import { CONDICIONES, PROYECTO, URBANISMO } from "../config/empresa";
-import type { lote, proyecto } from "./schema";
+import { consecutivo } from "./schema";
+import type { Db, lote, proyecto } from "./schema";
 
 export const proyectoMin: typeof proyecto.$inferInsert = {
   nombre: PROYECTO.nombre,
@@ -27,3 +28,14 @@ export const loteMin: Omit<typeof lote.$inferInsert, "proyectoId"> = {
   matricula: "384-000001",
   nomenclatura: "Mz G Lote 1",
 };
+
+export const gerente: { usuarioId: string; rol: "gerencia" } = { usuarioId: "gerente-prueba", rol: "gerencia" };
+
+/** Siembra los consecutivos: recibo RC-2001, promesa PCV-0001, otrosí OT-001. */
+export async function sembrarConsecutivos(db: Db): Promise<void> {
+  await db.insert(consecutivo).values([
+    { tipo: "recibo", prefijo: "RC-", siguiente: 2001, ancho: 0 },
+    { tipo: "promesa", prefijo: "PCV-", siguiente: 1, ancho: 4 },
+    { tipo: "otrosi", prefijo: "OT-", siguiente: 1, ancho: 3 },
+  ]);
+}
