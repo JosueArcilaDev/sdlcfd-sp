@@ -1,12 +1,13 @@
 import { randomUUID as uuid } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { cliente, empresa, lote } from "../db/schema";
+import { bitacora, cliente, empresa, lote, user } from "../db/schema";
+import { crearDbPrueba } from "../db/test";
 import { clienteMin, loteMin, montarVentaR16 } from "../db/fixtures";
 import { resumen } from "../lib/finance";
 import { EMPRESA } from "../config/empresa";
 import { crearCliente, separarLote } from "./catalogo";
-import { NoEncontrado, type Actor } from "./comun";
-import { cargarDatos, cargarVenta } from "./lectura";
+import { NoEncontrado, SinPermiso, type Actor } from "./comun";
+import { cargarBitacora, cargarDatos, cargarVenta } from "./lectura";
 import { registrarAbonoExtra, reversarPago } from "./pagos";
 import { cuotasVenta } from "./plan";
 import { crearVenta } from "./ventas";
@@ -135,5 +136,64 @@ describe("cargarVenta", () => {
     await expect(cargarVenta(m.db, asesorA, "no-es-uuid")).rejects.toBeInstanceOf(NoEncontrado);
     expect((await cargarVenta(m.db, asesorA, m.ventaA)).id).toBe(m.ventaA);
     expect((await cargarVenta(m.db, gerente, m.ventaB)).id).toBe(m.ventaB);
+  });
+});
+
+describe("cargarBitacora", () => {
+  const contador: Actor = { usuarioId: "conta", rol: "contabilidad" };
+
+  async function conBitacora(n: number) {
+    const db = await crearDbPrueba();
+    await db.insert(user).values({ id: "u-ger", name: "Gina Gerente", email: "g@x.co", role: "gerencia" });
+    const base = Date.parse("2026-11-10T15:00:00Z");
+    await db.insert(bitacora).values(
+      Array.from({ length: n }, (_, i) => ({
+        usuarioId: i % 2 === 0 ? "u-ger" : "sistema",
+        accion: i % 2 === 0 ? "editarProyecto" : "crearCliente",
+        entidad: i % 2 === 0 ? "proyecto" : "cliente",
+        entidadId: `e-${i}`,
+        antes: { a: i },
+        despues: { a: i + 1 },
+        at: new Date(base + i * 3_600_000),
+      })),
+    );
+    return db;
+  }
+
+  it("solo gerencia y contabilidad pueden verla", async () => {
+    const db = await conBitacora(1);
+    await expect(cargarBitacora(db, asesorA, { pagina: 1 })).rejects.toBeInstanceOf(SinPermiso);
+    await expect(cargarBitacora(db, cartera, { pagina: 1 })).rejects.toBeInstanceOf(SinPermiso);
+    await expect(cargarBitacora(db, contador, { pagina: 1 })).resolves.toBeDefined();
+    await expect(cargarBitacora(db, gerente, { pagina: 1 })).resolves.toBeDefined();
+  });
+
+  it("pagina de a 50, más reciente primero, con el nombre del usuario", async () => {
+    const db = await conBitacora(120);
+    const p1 = await cargarBitacora(db, gerente, { pagina: 1 });
+    expect(p1).toMatchObject({ total: 120, pagina: 1, totalPaginas: 3 });
+    expect(p1.filas).toHaveLength(50);
+    expect(p1.filas[0].entidadId).toBe("e-119");
+    expect(p1.filas[0].usuarioNombre).toBeNull(); // "sistema" no es un usuario
+    expect(p1.filas[1].usuarioNombre).toBe("Gina Gerente");
+    const p3 = await cargarBitacora(db, gerente, { pagina: 3 });
+    expect(p3.filas).toHaveLength(20);
+    expect(p3.filas.at(-1)!.entidadId).toBe("e-0");
+  });
+
+  it("filtra por usuario, entidad y rango de fechas (día calendario de Bogotá)", async () => {
+    const db = await conBitacora(10);
+    expect((await cargarBitacora(db, gerente, { pagina: 1, usuarioId: "u-ger" })).total).toBe(5);
+    expect((await cargarBitacora(db, gerente, { pagina: 1, entidad: "cliente" })).total).toBe(5);
+    // Registros: 10-nov 10:00 a 10-nov 19:00 (Bogotá, UTC-5) => todos el 10 de noviembre.
+    expect((await cargarBitacora(db, gerente, { pagina: 1, desde: "2026-11-10", hasta: "2026-11-10" })).total).toBe(10);
+    expect((await cargarBitacora(db, gerente, { pagina: 1, desde: "2026-11-11" })).total).toBe(0);
+    expect((await cargarBitacora(db, gerente, { pagina: 1, hasta: "2026-11-09" })).total).toBe(0);
+  });
+
+  it("una página fuera de rango o inválida cae en la primera", async () => {
+    const db = await conBitacora(3);
+    expect((await cargarBitacora(db, gerente, { pagina: 0 })).pagina).toBe(1);
+    expect((await cargarBitacora(db, gerente, { pagina: 99 })).filas).toHaveLength(0);
   });
 });

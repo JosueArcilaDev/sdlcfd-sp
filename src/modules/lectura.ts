@@ -1,6 +1,6 @@
 /** Snapshot de lectura para la UI: arma `Datos` (forma del store del prototipo) desde la BD, filtrado por rol. */
-import { and, asc, eq, inArray, or } from "drizzle-orm";
-import { aplicacion, cliente, documento, empresa, lote, pago, proyecto, separacion, venta, ventaLote } from "../db/schema";
+import { and, asc, count, desc, eq, gte, inArray, lt, or } from "drizzle-orm";
+import { aplicacion, bitacora, cliente, documento, empresa, lote, pago, proyecto, separacion, user, venta, ventaLote } from "../db/schema";
 import type { Db } from "../db/schema";
 import type { Cuota } from "../lib/finance";
 import { armarCuotas } from "../lib/finance/aplicaciones";
@@ -8,7 +8,7 @@ import { hoyBogota } from "../lib/fecha";
 import type { Cliente, Datos, EstadoLote, EventoVenta, Lote, Pago, Separacion, Venta } from "../lib/types";
 import { ErrorNegocio, NoEncontrado, type Actor } from "./comun";
 import { planesDeVentas } from "./plan";
-import { puede } from "./permisos";
+import { exigir, puede } from "./permisos";
 
 type VentaRow = typeof venta.$inferSelect;
 
@@ -193,4 +193,51 @@ export async function cargarDatos(db: Db, actor: Actor, proyectoId: string, hoy:
     ventas,
     separaciones,
   };
+}
+
+export const TAMANO_PAGINA_BITACORA = 50;
+
+export type FilaBitacora = {
+  id: string; at: Date; usuarioId: string; usuarioNombre: string | null;
+  accion: string; entidad: string; entidadId: string; antes: unknown; despues: unknown;
+};
+export type PaginaBitacora = { filas: FilaBitacora[]; total: number; pagina: number; totalPaginas: number };
+
+/** Instante en que empieza el día calendario de Bogotá (UTC-5, sin horario de verano) `dia` (AAAA-MM-DD) más `dias`. */
+function inicioDiaBogota(dia: string, dias = 0): Date {
+  const d = new Date(`${dia}T05:00:00.000Z`);
+  d.setUTCDate(d.getUTCDate() + dias);
+  return d;
+}
+
+/** Bitácora paginada (50 por página), la más reciente primero. `desde`/`hasta` son días AAAA-MM-DD de Bogotá, ambos incluidos. */
+export async function cargarBitacora(
+  db: Db,
+  actor: Actor,
+  filtros: { desde?: string; hasta?: string; usuarioId?: string; entidad?: string; pagina: number },
+): Promise<PaginaBitacora> {
+  exigir(actor, "bitacora.ver");
+  const esDia = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) ? d : undefined);
+  const desde = esDia(filtros.desde);
+  const hasta = esDia(filtros.hasta);
+  const donde = and(
+    desde ? gte(bitacora.at, inicioDiaBogota(desde)) : undefined,
+    hasta ? lt(bitacora.at, inicioDiaBogota(hasta, 1)) : undefined,
+    filtros.usuarioId ? eq(bitacora.usuarioId, filtros.usuarioId) : undefined,
+    filtros.entidad ? eq(bitacora.entidad, filtros.entidad) : undefined,
+  );
+  const pagina = Number.isInteger(filtros.pagina) && filtros.pagina >= 1 ? filtros.pagina : 1;
+  const [{ total }] = await db.select({ total: count() }).from(bitacora).where(donde);
+  const filas = await db
+    .select({
+      id: bitacora.id, at: bitacora.at, usuarioId: bitacora.usuarioId, usuarioNombre: user.name, accion: bitacora.accion,
+      entidad: bitacora.entidad, entidadId: bitacora.entidadId, antes: bitacora.antes, despues: bitacora.despues,
+    })
+    .from(bitacora)
+    .leftJoin(user, eq(user.id, bitacora.usuarioId))
+    .where(donde)
+    .orderBy(desc(bitacora.at), desc(bitacora.creadoAt), desc(bitacora.id))
+    .limit(TAMANO_PAGINA_BITACORA)
+    .offset((pagina - 1) * TAMANO_PAGINA_BITACORA);
+  return { filas, total, pagina, totalPaginas: Math.max(1, Math.ceil(total / TAMANO_PAGINA_BITACORA)) };
 }

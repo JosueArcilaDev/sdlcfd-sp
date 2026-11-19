@@ -6,7 +6,7 @@
  */
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { CLAUSULAS_SECCION_II } from "@/config/promesa-clausulas";
+import { clausulasSeccionII } from "@/config/promesa-clausulas";
 import { numeroALetras, tasaEA, total, type Cuota } from "@/lib/finance";
 import { MODELO_LABEL, cop, fechaContrato, num, partesFecha, pct } from "@/lib/format";
 import { describeLotes, useStore } from "@/lib/store";
@@ -243,7 +243,7 @@ export function PromesaDoc({ venta, cliente, lotes }: { venta: Venta; cliente: C
       <p>EL (LA-LOS) PROMETIENTE (S) COMPRADOR (A-ES): {cliente.direccion}</p>
 
       <p className="page-break mt-6 font-bold">SECCIÓN II.DESARROLLO DEL CONTRATO</p>
-      {CLAUSULAS_SECCION_II.map((t) => t.replaceAll("URBANIZACION ALEJANDRIA", proyecto.nombreDocs)).map((p, i) => {
+      {clausulasSeccionII(proyecto).map((p, i) => {
         const m = p.match(/^((?:[A-ZÁÉÍÓÚÑ]+ ?)+[.:]|PAR[AÁ]GRAFO [A-ZÁÉÍÓÚ]+[.:]?)/);
         return (
           <p key={i} className="mt-2 text-justify">

@@ -6,6 +6,7 @@ import { addDays } from "../lib/finance";
 import type { Cliente, Lote } from "../lib/types";
 import { conAuditoria, ErrorNegocio, NoEncontrado, SinPermiso, type Actor } from "./comun";
 import { exigir } from "./permisos";
+import { sanitizarSvg } from "./svg";
 
 /** Valida con Zod y convierte el ZodError en un ErrorNegocio legible. */
 export function validar<T>(schema: z.ZodType<T>, input: unknown): T {
@@ -85,14 +86,24 @@ export async function editarEmpresa(db: Db, actor: Actor, input: EmpresaInput): 
   });
 }
 
-export async function editarProyecto(db: Db, actor: Actor, proyectoId: string, input: ProyectoInput): Promise<void> {
+export async function editarProyecto(
+  db: Db,
+  actor: Actor,
+  proyectoId: string,
+  input: ProyectoInput & { planoSvg?: string },
+): Promise<void> {
   exigir(actor, "config.editar");
-  const datos = validar(ProyectoSchema, input);
+  const { planoSvg, ...resto } = input;
+  const datos = validar(ProyectoSchema, resto);
+  const plano = planoSvg === undefined ? undefined : sanitizarSvg(validar(z.string().min(1, "es obligatorio"), planoSvg));
   await conAuditoria(db, actor, { accion: "editarProyecto", entidad: "proyecto" }, async (tx) => {
-    const [antes] = await tx.select().from(proyecto).where(eq(proyecto.id, proyectoId));
-    if (!antes) throw new NoEncontrado("Proyecto no encontrado");
-    await tx.update(proyecto).set(datos).where(eq(proyecto.id, proyectoId));
-    return { resultado: undefined, entidadId: proyectoId, antes, despues: datos };
+    const [actual] = await tx.select().from(proyecto).where(eq(proyecto.id, proyectoId));
+    if (!actual) throw new NoEncontrado("Proyecto no encontrado");
+    const planoCambiado = plano !== undefined && plano !== actual.planoSvg;
+    await tx.update(proyecto).set(planoCambiado ? { ...datos, planoSvg: plano } : datos).where(eq(proyecto.id, proyectoId));
+    // La bitácora no guarda el SVG (pesa mucho): solo los campos editables y, si cambió el plano, una marca.
+    const antes = Object.fromEntries(Object.keys(datos).map((k) => [k, actual[k as keyof typeof actual]]));
+    return { resultado: undefined, entidadId: proyectoId, antes, despues: planoCambiado ? { ...datos, planoSvgCambiado: true } : datos };
   });
 }
 
@@ -104,7 +115,7 @@ export async function crearProyecto(
   exigir(actor, "proyecto.crear");
   const { planoSvg, ...resto } = input;
   const datos = validar(ProyectoSchema, resto);
-  const svg = validar(z.string().min(1, "es obligatorio"), planoSvg);
+  const svg = sanitizarSvg(validar(z.string().min(1, "es obligatorio"), planoSvg));
   return conAuditoria(db, actor, { accion: "crearProyecto", entidad: "proyecto" }, async (tx) => {
     const [p] = await tx.insert(proyecto).values({ ...datos, planoSvg: svg }).returning({ id: proyecto.id });
     const lotes = lotesDeSvg(svg);
@@ -115,7 +126,7 @@ export async function crearProyecto(
 
 export async function reemplazarPlano(db: Db, actor: Actor, proyectoId: string, svg: string): Promise<{ lotesCreados: number }> {
   exigir(actor, "proyecto.crear");
-  const plano = validar(z.string().min(1, "es obligatorio"), svg);
+  const plano = sanitizarSvg(validar(z.string().min(1, "es obligatorio"), svg));
   return conAuditoria(db, actor, { accion: "reemplazarPlano", entidad: "proyecto" }, async (tx) => {
     const [p] = await tx.select({ id: proyecto.id }).from(proyecto).where(eq(proyecto.id, proyectoId));
     if (!p) throw new NoEncontrado("Proyecto no encontrado");

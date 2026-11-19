@@ -4,7 +4,7 @@ import { bitacora, lote, proyecto, separacion, venta, ventaLote } from "../db/sc
 import { crearDbPrueba } from "../db/test";
 import { gerente, proyectoMin } from "../db/fixtures";
 import { ErrorNegocio, NoEncontrado, SinPermiso, type Actor } from "./comun";
-import { crearCliente, crearProyecto, editarLote, liberarSeparacion, reemplazarPlano, separarLote } from "./catalogo";
+import { crearCliente, crearProyecto, editarEmpresa, editarLote, editarProyecto, liberarSeparacion, reemplazarPlano, separarLote } from "./catalogo";
 
 const asesor: Actor = { usuarioId: "asesor-a", rol: "asesor" };
 const svg = (ids: string[]) => `<svg>${ids.map((i) => `<path id="${i}" d="M0 0"/>`).join("")}</svg>`;
@@ -58,6 +58,67 @@ describe("catálogo", () => {
     await crearCliente(db, asesor, clienteBase);
     await expect(crearCliente(db, asesor, clienteBase)).rejects.toThrow("Ya existe un cliente con ese documento");
     await expect(crearCliente(db, asesor, clienteBase)).rejects.toBeInstanceOf(ErrorNegocio);
+  });
+});
+
+const SUCIO = (extra: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(1)</script><foreignObject><div/></foreignObject><a href="javascript:alert(2)"><path id="${extra}" d="M0 0" onclick="x()"/></a></svg>`;
+
+describe("saneamiento del plano", () => {
+  it("crearProyecto guarda el SVG saneado y detecta los lotes", async () => {
+    const db = await crearDbPrueba();
+    const { id, lotesCreados } = await crearProyecto(db, gerente, { ...proyectoMin, planoSvg: SUCIO("G-01") } as never);
+    expect(lotesCreados).toBe(1);
+    const [p] = await db.select().from(proyecto).where(eq(proyecto.id, id));
+    expect(p.planoSvg).toContain(`id="G-01"`);
+    expect(p.planoSvg).not.toMatch(/script|foreignObject|onload|onclick|javascript:/i);
+  });
+
+  it("reemplazarPlano guarda el SVG saneado y crea los lotes nuevos", async () => {
+    const { db, id } = await conProyecto();
+    const r = await reemplazarPlano(db, gerente, id, SUCIO("G-09"));
+    expect(r.lotesCreados).toBe(1);
+    const [p] = await db.select().from(proyecto).where(eq(proyecto.id, id));
+    expect(p.planoSvg).toContain(`id="G-09"`);
+    expect(p.planoSvg).not.toMatch(/script|foreignObject|onload|onclick|javascript:/i);
+  });
+
+  it("un archivo que no es SVG se rechaza", async () => {
+    const { db, id } = await conProyecto();
+    await expect(reemplazarPlano(db, gerente, id, "<html>hola</html>")).rejects.toBeInstanceOf(ErrorNegocio);
+  });
+});
+
+describe("editarProyecto / editarEmpresa", () => {
+  const cambios = (p: typeof proyectoMin) => ({
+    nombre: p.nombre, nombreDocs: p.nombreDocs, ubicacion: p.ubicacion, municipio: p.municipio, licencia: p.licencia,
+    matriculaGlobal: p.matriculaGlobal, cedulaCatastralGlobal: p.cedulaCatastralGlobal, urbanismo: p.urbanismo,
+    condiciones: { ...p.condiciones, tasaMoraMensual: 0.021 },
+  });
+
+  it("audita solo los campos del proyecto, sin el plano (que no infla la bitácora)", async () => {
+    const { db, id } = await conProyecto();
+    await editarProyecto(db, gerente, id, cambios(proyectoMin) as never);
+    const [b] = await db.select().from(bitacora).where(eq(bitacora.accion, "editarProyecto"));
+    expect(JSON.stringify(b.antes)).not.toContain("planoSvg");
+    expect(JSON.stringify(b.antes)).not.toContain("<path");
+    expect(JSON.stringify(b.despues)).not.toContain("<path");
+    expect((b.antes as { condiciones: { tasaMoraMensual: number } }).condiciones.tasaMoraMensual).toBe(proyectoMin.condiciones!.tasaMoraMensual);
+    expect((b.despues as { condiciones: { tasaMoraMensual: number } }).condiciones.tasaMoraMensual).toBe(0.021);
+  });
+
+  it("si cambia el plano al editar se anota planoSvgCambiado en vez del SVG", async () => {
+    const { db, id } = await conProyecto();
+    await editarProyecto(db, gerente, id, { ...cambios(proyectoMin), planoSvg: svg(["G-01", "G-02"]) } as never);
+    const [b] = await db.select().from(bitacora).where(eq(bitacora.accion, "editarProyecto"));
+    expect(b.despues).toMatchObject({ planoSvgCambiado: true });
+    expect(JSON.stringify(b)).not.toContain("<path");
+  });
+
+  it("exige config.editar", async () => {
+    const { db, id } = await conProyecto();
+    await expect(editarProyecto(db, asesor, id, cambios(proyectoMin) as never)).rejects.toBeInstanceOf(SinPermiso);
+    await expect(editarEmpresa(db, asesor, {} as never)).rejects.toBeInstanceOf(SinPermiso);
   });
 });
 

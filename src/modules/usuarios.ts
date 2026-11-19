@@ -2,7 +2,9 @@ import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { session, user } from "../db/schema";
 import type { Db } from "../db/schema";
-import { crearAuth } from "../server/auth";
+import { APIError } from "better-auth/api";
+import { env } from "../env";
+import { crearAuth, type Auth } from "../server/auth";
 import { conAuditoria, ErrorNegocio, NoEncontrado, type Actor, type Rol } from "./comun";
 import { exigir } from "./permisos";
 
@@ -24,13 +26,13 @@ function validar<S extends z.ZodType>(esquema: S, datos: unknown): z.output<S> {
   return r.data;
 }
 
-/** Traduce los errores de Better Auth (APIError) a ErrorNegocio. */
+/** Traduce SOLO los errores de Better Auth (APIError) a ErrorNegocio; cualquier otro error se relanza tal cual. */
 async function conAuth<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (e) {
-    if (e instanceof ErrorNegocio) throw e;
-    const msg = (e as { body?: { message?: string } })?.body?.message ?? (e as Error).message;
+    if (!(e instanceof APIError)) throw e;
+    const msg = e.body?.message ?? e.message;
     throw new ErrorNegocio(/exist/i.test(msg) ? "Ya existe un usuario con ese correo" : msg);
   }
 }
@@ -48,11 +50,17 @@ export async function listarUsuarios(db: Db, actor: Actor): Promise<UsuarioLista
  * createUser del plugin admin de Better Auth montado sobre la propia transacción (crearAuth(tx)), que hashea la clave;
  * setRole/banUser del plugin exigen una sesión HTTP, así que el rol y el bloqueo se escriben directamente.
  */
-export async function crearUsuario(db: Db, actor: Actor, entrada: { nombre: string; email: string; rol: Rol; clave: string }) {
+export async function crearUsuario(
+  db: Db,
+  actor: Actor,
+  entrada: { nombre: string; email: string; rol: Rol; clave: string },
+  /** Por defecto lee BETTER_AUTH_SECRET/BETTER_AUTH_URL del entorno validado; las pruebas inyectan sus propios valores (o un `crear` falso). */
+  opciones: { secret?: string; baseURL?: string; crear?: (tx: Db) => Pick<Auth, "api"> } = { secret: env.BETTER_AUTH_SECRET, baseURL: env.BETTER_AUTH_URL },
+) {
   exigir(actor, "usuarios.gestionar");
   const { nombre, email, rol, clave } = validar(crearSchema, entrada);
   return conAuditoria(db, actor, { accion: "usuario.crear", entidad: "user" }, async (tx) => {
-    const creado = await conAuth(() => crearAuth(tx).api.createUser({ body: { name: nombre, email, password: clave, role: rol } }));
+    const creado = await conAuth(() => (opciones.crear ?? ((t) => crearAuth(t, opciones)))(tx).api.createUser({ body: { name: nombre, email, password: clave, role: rol } }));
     return { resultado: { usuarioId: creado.user.id }, entidadId: creado.user.id, despues: { nombre, email, rol } };
   });
 }
