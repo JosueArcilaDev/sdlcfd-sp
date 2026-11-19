@@ -107,6 +107,17 @@ describe("editarProyecto / editarEmpresa", () => {
     expect((b.despues as { condiciones: { tasaMoraMensual: number } }).condiciones.tasaMoraMensual).toBe(0.021);
   });
 
+  it("la tradición se guarda y queda en la bitácora; vacía se guarda como null", async () => {
+    const { db, id } = await conProyecto();
+    await editarProyecto(db, gerente, id, { ...cambios(proyectoMin), tradicion: "  Escritura 1  " } as never);
+    expect((await db.select().from(proyecto).where(eq(proyecto.id, id)))[0].tradicion).toBe("Escritura 1");
+    await editarProyecto(db, gerente, id, { ...cambios(proyectoMin), tradicion: "" } as never);
+    expect((await db.select().from(proyecto).where(eq(proyecto.id, id)))[0].tradicion).toBeNull();
+    const bs = await db.select().from(bitacora).where(eq(bitacora.accion, "editarProyecto"));
+    expect(bs.map((b) => (b.despues as { tradicion: string | null }).tradicion)).toEqual(["Escritura 1", null]);
+    expect((bs[1].antes as { tradicion: string }).tradicion).toBe("Escritura 1");
+  });
+
   it("si cambia el plano al editar se anota planoSvgCambiado en vez del SVG", async () => {
     const { db, id } = await conProyecto();
     await editarProyecto(db, gerente, id, { ...cambios(proyectoMin), planoSvg: svg(["G-01", "G-02"]) } as never);

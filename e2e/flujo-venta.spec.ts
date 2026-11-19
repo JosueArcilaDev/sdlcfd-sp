@@ -71,6 +71,10 @@ test("asesor vende, cartera cobra, gerencia reversa y otro asesor no ve la venta
   await expect(page.getByRole("row").filter({ hasText: "ABONO (CUOTA 1)" }).getByText("ANULADO")).toBeVisible();
   await page.goto(urlRecibo);
   await expect(page.getByText("ANULADO", { exact: true })).toBeVisible();
+  // La promesa del proyecto sembrado imprime su tradición (cláusula SEGUNDA) y no el marcador de pendiente.
+  await page.goto(`${urlVenta}/promesa`);
+  await expect(page.getByText("CUATROCIENTOS NOVENTA Y TRES (493)").first()).toBeVisible();
+  await expect(page.getByText("[PENDIENTE: tradición")).toHaveCount(0);
   await salir(page);
 
   // 4. Otro asesor: la venta no existe para él.

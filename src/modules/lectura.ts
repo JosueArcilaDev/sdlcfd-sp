@@ -181,7 +181,7 @@ export async function cargarDatos(db: Db, actor: Actor, proyectoId: string, hoy:
       cuentaRecaudo: e.cuentaRecaudo, notaria: e.notaria,
     },
     proyecto: {
-      id: p.id, nombre: p.nombre, nombreDocs: p.nombreDocs, ubicacion: p.ubicacion, municipio: p.municipio, licencia: p.licencia,
+      id: p.id, nombre: p.nombre, nombreDocs: p.nombreDocs, ubicacion: p.ubicacion, municipio: p.municipio, licencia: p.licencia, tradicion: p.tradicion ?? "",
       matriculaGlobal: p.matriculaGlobal, cedulaCatastralGlobal: p.cedulaCatastralGlobal,
     },
     proyectos,

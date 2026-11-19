@@ -1,9 +1,9 @@
 /**
  * Sección II de la "MODELO PROMESA COMPRAVENTA.docx" de Gemma, copiada textualmente del documento.
- * Los datos del proyecto van como marcadores ({proyecto}, {proyectoDocs}, {licencia}, {municipio}); se sustituyen con `clausulasSeccionII`.
+ * Los datos del proyecto van como marcadores ({proyecto}, {proyectoDocs}, {licencia}, {municipio}, {tradicion}); se sustituyen con `clausulasSeccionII`.
  * Para cambiar el contrato se edita este archivo (en el sistema real será una plantilla editable).
  */
-/** Datos del proyecto que se sustituyen en las cláusulas: {proyecto}, {proyectoDocs}, {licencia}, {municipio}. */
+/** Datos del proyecto que se sustituyen en las cláusulas: {proyecto}, {proyectoDocs}, {licencia}, {municipio}, {tradicion}. */
 export const PLANTILLA_CLAUSULAS_SECCION_II: string[] = [
   "Conste por medio del presente documento, que entre los suscritos:",
   "CONSTRUCTORA E INMOBILIARIA GEMMA S.A.S identificada con Nit. No. 901805578-9 quien actúa como PROMOTOR, DESARROLLADOR Y OFERENTE del proyecto {proyectoDocs}, para que otorgue este contrato que para todos los efectos legales originados en este contrato se denominarán LOS PROMETIENTES VENDEDORES y EL (LA-LOS) PROMETIENTE (S) COMPRADOR (A-ES), identificados en el numeral I. de la sección I. de la presente promesa de compraventa hemos celebrado el presente contrato de promesa de compraventa que se regulará por las disposiciones aplicables en la materia y en especial por las siguientes cláusulas:",
@@ -18,7 +18,7 @@ export const PLANTILLA_CLAUSULAS_SECCION_II: string[] = [
   "PARAGRAFO SÉPTIMO: LICENCIAS: LOS PROMETIENTES VENDEDORES obtuvieron Licencia de Urbanismo de {proyecto}, mediante {licencia}, expedida por el suscrito secretario de Planeación del Municipio de {municipio}",
   "PARÁGRAFO OCTAVO: EL (LA-LOS) PROMETIENTE(S) COMPRADOR (A-ES) manifiesta (n) y acepta (n) que los folletos, brochures, pancartas, pasacalles, pendones, CDs con videos, imágenes, renders, maquetas, planos y cualquier material expuesto por LOS PROMETIENTES VENDEDORES, son única y exclusivamente una indicación aproximada del inmueble y podrán sufrir modificaciones.",
   "PARÁGRAFO NOVENO: EL(LA,LOS) PROMETIENTE(S) COMPRADOR(A,ES), no adquiere(n) por esta venta ningún derecho de tránsito o de visita sobre los inmuebles objeto de este contrato, ni sobre los demás inmuebles propiedad de LOS PROMETIENTES VENDEDORES, que se encuentren pendientes de entrega. LOS PROMETIENTES VENDEDORES por su parte podrán instalar cerramientos provisionales que serán retirados cuando terminen las obras urbanísticas del proyecto.",
-  "SEGUNDA. TRADICIÓN: El lote de mayor extensión sobre el cual se desarrolla el proyecto {proyecto} fue adquirido por LOS PROMETIENTES VENDEDORES mediante las escrituras públicas: CUATROCIENTOS NOVENTA Y TRES (493) DE FECHA SEIS (06) DE MAYO DEL AÑO 1963, OTORGADA EN LA NOTARIA PRIMERA DE TULUÁ, SEISCIENTOS CATORCE (614) DE FECHA DOCE (12) DE MARZO DEL AÑO 1992, OTORGADA EN LA NOTARIA SEGUNDA DE TULUÁ, SETECIENTOS UNO (701) DE FECHA TREINTA (30) DE MAYO DEL AÑO 1996, OTORGADA EN LA NOTARIA TERCERA DE TULUÁ, SEISCIENTOS SESENTA Y NUEVE (669) DE FECHA VEINTICINCO (25) DE MAYO DEL AÑO 1996, OTORGADA EN LA NOTARIA TERCERA DE TULUÁ, SETECIENTOS (700) DE FECHA VEINTICINCO (25) DE MAYO DEL AÑO 1996, OTORGADA EN LA NOTARIA TERCERA DE TULUÁ, SETECIENTOS DOS (702) DE FECHA VEINTICINCO (25) DE MAYO DEL AÑO 1996, OTORGADA EN LA NOTARIA TERCERA DE TULUÁ, MIL SETECIENTOS UNO (1.701) DE FECHA TREINTA (30) DE JUNIO DEL AÑO 2001, OTORGADA EN LA NOTARIA TERCERA DE TULUÁ, MIL TRESCIENTOS (1.399); OTORGADA EN LA NOTARIA TERCERA DE TULUÁ VALLE,OCHOCIENTOS CUARENTA Y CUATRO (844) DE ABRIL 06 DEL AÑO 2021, OTROGADA EN LA NOTARIA TERCERA DE TULUA VALLE; todos los actos registrados en la matricula inmobiliaria No.384-111868 de la Oficina de Registro de Instrumentos Públicos de Tuluá, predio de mayor extensión, sobre el cual fue sometido a loteo según escritura pública número DOS MIL OCHOCIENTOS SETENTA Y CUATRO (2.874) OTORGADA EN LA NOTARIA TERCERA DE TULUA VALLE, EL DOCE (12) DE OCTUBRE DEL DOS MIL DIECINUEVE (2.019) donde nace el predio objeto de esta compraventa.",
+  "SEGUNDA. TRADICIÓN: {tradicion}",
   "TERCERA. PRECIO Y FORMA DE PAGO: El precio y forma de pago del inmueble prometido en venta son los indicados en el numeral III de la Sección I de este contrato, obligándose EL(LA-LOS) PROMETIENTE(S) COMPRADOR(A-ES) a pagar este valor a LOS PROMETIENTES VENDEDORES, en la forma y oportunidad señalada en ese mismo numeral y en este artículo. En la presente cláusula se regulan los aspectos relacionados con la forma de pago de la vivienda, procedimiento que será descrito a continuación:",
   "1) El valor de las cuotas pactadas en la forma de pago deberán ser canceladas en las fechas allí comprometidas y solo será efectivo cuando el soporte físico legible de este, repose en la sala de ventas del proyecto.",
   "2) En caso de mora en el pago del capital, EL(LA-LOS) PROMETIENTE(S) COMPRADOR(A-ES) reconocerá(n) y pagará(n) intereses moratorios de acuerdo con lo previsto en el artículo 884 del C.C. LOS PROMETIENTES VENDEDORES, en cualquier momento durante la mora podrá exigir el pago del saldo total en mora con sus intereses de inmediato, además de hacer efectiva la cláusula penal. El reconocimiento de dichos intereses no implica prórroga en los plazos.",
@@ -93,10 +93,12 @@ export const PLANTILLA_CLAUSULAS_SECCION_II: string[] = [
   "VIGÉSIMA TERCERA. DECLARACIÓN: EL(LA,LOS) PROMETIENTE(S) COMPRADOR(A,ES) declara(n) que: ha(n) recibido y conocido toda la información sobre los inmuebles objeto de este contrato de promesa de compraventa y el trámite de legalización del mismo, encontrando que cumple sus expectativas y necesidades."
 ];
 
-export type DatosClausulas = { nombre: string; nombreDocs: string; licencia: string; municipio: string };
+export const TRADICION_PENDIENTE = "[PENDIENTE: tradición del inmueble — completar en Configuración del proyecto]";
+
+export type DatosClausulas = { nombre: string; nombreDocs: string; licencia: string; municipio: string; tradicion?: string | null };
 
 /** Cláusulas de la Sección II con el nombre, la licencia y el municipio del proyecto. */
 export function clausulasSeccionII(p: DatosClausulas): string[] {
-  const valores: Record<string, string> = { proyecto: p.nombre, proyectoDocs: p.nombreDocs, licencia: p.licencia, municipio: p.municipio };
-  return PLANTILLA_CLAUSULAS_SECCION_II.map((t) => t.replace(/\{(proyecto|proyectoDocs|licencia|municipio)\}/g, (_, k: string) => valores[k]));
+  const valores: Record<string, string> = { proyecto: p.nombre, proyectoDocs: p.nombreDocs, licencia: p.licencia, municipio: p.municipio, tradicion: p.tradicion?.trim() || TRADICION_PENDIENTE };
+  return PLANTILLA_CLAUSULAS_SECCION_II.map((t) => t.replace(/\{(proyecto|proyectoDocs|licencia|municipio|tradicion)\}/g, (_, k: string) => valores[k]));
 }

@@ -17,7 +17,7 @@ describe("sanitizarSvg", () => {
 
   it("neutraliza scripts, handlers, foreignObject, javascript: y URLs externas", () => {
     const limpio = sanitizarSvg(sucio);
-    for (const malo of [/<script/i, /foreignObject/i, /\son\w+\s*=/i, /javascript:/i, /<iframe/i, /<object/i, /<embed/i, /evil\.test/i, /@import/i, /<img/i]) {
+    for (const malo of [/<script/i, /foreignObject/i, /\son\w+\s*=/i, /javascript:/i, /<iframe/i, /<object/i, /<embed/i, /evil\.test/i,  /<img/i, /@import/i]) {
       expect(limpio, String(malo)).not.toMatch(malo);
     }
   });
@@ -33,12 +33,26 @@ describe("sanitizarSvg", () => {
   it("conserva un plano legítimo (grupos, texto, estilos internos, degradados por fragmento)", () => {
     const ok =
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><defs><linearGradient id="g1"><stop offset="0" stop-color="#fff"/></linearGradient></defs>' +
-      '<style>.l{fill:#eee}</style><g id="M-1" class="l" transform="translate(1 1)"><rect id="M-01" width="3" height="3" fill="url(#g1)"/><text x="1" y="1" font-size="3">1</text></g></svg>';
+      '<g id="M-1" class="l" transform="translate(1 1)"><rect id="M-01" style="fill:#abc;stroke-width:2" width="3" height="3" fill="url(#g1)"/><text x="1" y="1" font-size="3">1</text></g></svg>';
     const limpio = sanitizarSvg(ok);
     expect(lotes(limpio).sort()).toEqual(["M-01", "M-1"]);
     expect(limpio).toContain("url(#g1)");
-    expect(limpio).toContain(".l{fill:#eee}");
-    expect(limpio).toContain("<text");
+        expect(limpio).toContain("<text");
+  });
+
+  it("elimina <style> por completo (image-set, remoto, restyling global)", () => {
+    const l = sanitizarSvg('<svg><style>@import url(https://e/x.css); body{display:none} .a{background:-webkit-image-set("https://e/a" 1x)}</style><rect id="A-01" class="a"/></svg>');
+    expect(l).not.toMatch(/style|image-set|display:none|https:/i);
+    expect(l).toContain('id="A-01"');
+    expect(l).toContain('class="a"');
+  });
+
+  it("en el atributo style solo deja propiedades y valores permitidos", () => {
+    const l = sanitizarSvg('<svg><rect id="A-01" style="background:image-set(\x27https://e/a\x27 1x);fill:url(https://e/a);display:none;fill:#abc;stroke-width:2;stroke:rgb(1, 2, 3);opacity:url(x)"/></svg>');
+    expect(l).not.toMatch(/image-set|https|display|background|url/i);
+    expect(l).toContain("fill:#abc");
+    expect(l).toContain("stroke-width:2");
+    expect(l).toContain("stroke:rgb(1, 2, 3)");
   });
 
   it("permite href interno a un fragmento y bloquea el resto", () => {

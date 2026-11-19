@@ -33,11 +33,13 @@ const CondicionesSchema = z.object({
 });
 const ProyectoSchema = z.object({
   nombre: texto, nombreDocs: texto, ubicacion: texto, municipio: texto, licencia: texto,
+  // undefined = no tocar; vacío = sin tradición (la promesa muestra el marcador de pendiente)
+  tradicion: z.string().trim().nullish().transform((v) => (v === undefined ? undefined : v || null)),
   matriculaGlobal: texto, cedulaCatastralGlobal: texto,
   condiciones: CondicionesSchema,
   urbanismo: z.object({ anden: num, zonaVerde: num, calzada: num }),
 });
-export type ProyectoInput = z.infer<typeof ProyectoSchema>;
+export type ProyectoInput = z.input<typeof ProyectoSchema>;
 
 const LinderosSchema = z.object({ norte: z.string(), sur: z.string(), oriente: z.string(), occidente: z.string() });
 const CambiosLoteSchema = z

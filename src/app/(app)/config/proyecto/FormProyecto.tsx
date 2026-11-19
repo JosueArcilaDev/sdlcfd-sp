@@ -7,7 +7,7 @@ import { ErrorForm, useEnvio, useStore } from "@/lib/store";
 import type { ProyectoInput } from "@/modules/catalogo";
 
 type Estado = {
-  nombre: string; nombreDocs: string; ubicacion: string; municipio: string; licencia: string; matriculaGlobal: string; cedulaCatastralGlobal: string;
+  nombre: string; nombreDocs: string; ubicacion: string; municipio: string; licencia: string; tradicion: string; matriculaGlobal: string; cedulaCatastralGlobal: string;
   tasaMensual: string; plazoMeses: string; gastosAdministrativos: string; arrasPct: string; clausulaPenalPct: string; tasaMoraMensual: string; diasSeparacion: string;
 };
 
@@ -27,8 +27,8 @@ export function FormProyecto({ modo }: { modo: "editar" | "crear" }) {
   const p = s.proyecto;
   const inicial = (): Estado => ({
     ...(modo === "editar"
-      ? { nombre: p.nombre, nombreDocs: p.nombreDocs, ubicacion: p.ubicacion, municipio: p.municipio, licencia: p.licencia, matriculaGlobal: p.matriculaGlobal, cedulaCatastralGlobal: p.cedulaCatastralGlobal }
-      : { nombre: "", nombreDocs: "", ubicacion: "", municipio: "", licencia: "", matriculaGlobal: "", cedulaCatastralGlobal: "" }),
+      ? { nombre: p.nombre, nombreDocs: p.nombreDocs, ubicacion: p.ubicacion, municipio: p.municipio, licencia: p.licencia, tradicion: p.tradicion, matriculaGlobal: p.matriculaGlobal, cedulaCatastralGlobal: p.cedulaCatastralGlobal }
+      : { nombre: "", nombreDocs: "", ubicacion: "", municipio: "", licencia: "", tradicion: "", matriculaGlobal: "", cedulaCatastralGlobal: "" }),
     // Al crear, el punto de partida son las condiciones del proyecto activo.
     tasaMensual: pctATexto(c.tasaMensual), plazoMeses: String(c.plazoMeses), gastosAdministrativos: num(c.gastosAdministrativos),
     arrasPct: pctATexto(c.arrasPct), clausulaPenalPct: pctATexto(c.clausulaPenalPct), tasaMoraMensual: pctATexto(c.tasaMoraMensual),
@@ -50,7 +50,7 @@ export function FormProyecto({ modo }: { modo: "editar" | "crear" }) {
     }
     setErrorLocal("");
     return {
-      nombre: f.nombre, nombreDocs: f.nombreDocs, ubicacion: f.ubicacion, municipio: f.municipio, licencia: f.licencia,
+      nombre: f.nombre, nombreDocs: f.nombreDocs, ubicacion: f.ubicacion, municipio: f.municipio, licencia: f.licencia, tradicion: f.tradicion,
       matriculaGlobal: f.matriculaGlobal, cedulaCatastralGlobal: f.cedulaCatastralGlobal,
       condiciones: { ...pcts, ...enteros, gastosAdministrativos: parseMonto(f.gastosAdministrativos) },
       urbanismo: s.urbanismo,
@@ -88,6 +88,11 @@ export function FormProyecto({ modo }: { modo: "editar" | "crear" }) {
         {TEXTOS.map(([k, label]) => (
           <Field key={k} label={label}><input className={inputCls} value={f[k]} onChange={set(k)} required /></Field>
         ))}
+        <div className="sm:col-span-2">
+          <Field label="Tradición del inmueble" hint="Texto de la cláusula SEGUNDA de la promesa (escrituras, notarías, matrícula). Si queda vacío, la promesa muestra un marcador de pendiente.">
+            <textarea className={inputCls} rows={5} value={f.tradicion} onChange={(e) => setF({ ...f, tradicion: e.target.value })} />
+          </Field>
+        </div>
         {CONDICIONES.map(([k, label]) => (
           <Field key={k} label={label}><input className={inputCls} value={f[k]} onChange={set(k)} inputMode="decimal" required /></Field>
         ))}

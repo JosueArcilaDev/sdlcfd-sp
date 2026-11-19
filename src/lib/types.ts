@@ -130,6 +130,8 @@ export interface Proyecto {
   ubicacion: string;
   municipio: string;
   licencia: string;
+  /** Cadena de tradición del inmueble para la cláusula SEGUNDA; vacío = pendiente. */
+  tradicion: string;
   matriculaGlobal: string;
   cedulaCatastralGlobal: string;
 }

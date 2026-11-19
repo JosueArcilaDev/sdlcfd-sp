@@ -66,6 +66,8 @@ export const proyecto = pgTable("proyecto", {
   ubicacion: text().notNull(),
   municipio: text().notNull(),
   licencia: text().notNull(),
+  /** Cadena de tradición del inmueble (cláusula SEGUNDA de la promesa); vacío hasta que se complete en Configuración. */
+  tradicion: text(),
   matriculaGlobal: text().notNull(),
   cedulaCatastralGlobal: text().notNull(),
   condiciones: jsonb().$type<CondicionesProyecto>().notNull(),
