@@ -5,13 +5,12 @@
  * ficha técnica del lote y tabla de amortización. Se ven en pantalla y se imprimen / guardan en PDF.
  */
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CLAUSULAS_SECCION_II } from "@/config/promesa-clausulas";
 import { numeroALetras, tasaEA, total, type Cuota } from "@/lib/finance";
 import { MODELO_LABEL, cop, fechaContrato, num, partesFecha, pct } from "@/lib/format";
 import { describeLotes, useStore } from "@/lib/store";
 import type { Cliente, Lote, Pago, Venta } from "@/lib/types";
-import { figuras, LOTE_H, LOTE_W, MANZANAS } from "@/mocks/plano";
 
 export function DocPage({ children, volver, titulo }: { children: ReactNode; volver: string; titulo: string }) {
   return (
@@ -122,7 +121,7 @@ export function ReciboDoc({ venta, pago, cliente }: { venta: Venta; pago: Pago; 
       </div>
       <Rule />
       <p className="mt-4 font-bold">
-        1.LOS PROMETIENTES VENDEDORES: {empresa.razonSocial} identificada con Nit.{empresa.nit}, quien actúa como DESARROLLADORA, CONSTRUCTORA Y OFERENTE del proyecto URBANIZACION ALEJANDRIA y apoderada especial de los propietarios del terreno:
+        1.LOS PROMETIENTES VENDEDORES: {empresa.razonSocial} identificada con Nit.{empresa.nit}, quien actúa como DESARROLLADORA, CONSTRUCTORA Y OFERENTE del proyecto {proyecto.nombreDocs} y apoderada especial de los propietarios del terreno:
       </p>
       <p className="mt-3"><b>{empresa.representanteLegal}</b> identificado con Cédula de Ciudadanía <b>No. {empresa.cedulaRepresentante} de {empresa.cedulaRepresentanteExpedida}.</b></p>
       <p className="mt-3 font-bold">1.2. EL (LA-LOS) PROMETIENTE (S) COMPRADOR (A-ES):</p>
@@ -209,7 +208,7 @@ export function PromesaDoc({ venta, cliente, lotes }: { venta: Venta; cliente: C
           ))}
         </tbody>
       </table>
-      <p className="text-justify">Lote de terreno de zona urbana, con servicios públicos, ubicado en el PROYECTO DE VIVIENDA, denominado URBANIZACION ALEJANDRIA, {proyecto.ubicacion}.</p>
+      <p className="text-justify">Lote de terreno de zona urbana, con servicios públicos, ubicado en el PROYECTO DE VIVIENDA, denominado {proyecto.nombreDocs}, {proyecto.ubicacion}.</p>
       {lotes.map((l) => (
         <p key={l.id} className="mt-2"><b>LINDEROS ESPECIALES{lotes.length > 1 ? ` LOTE ${l.numero}` : ""}:</b> NORTE: {l.frente} M con {l.linderos.norte}; SUR: {l.frente} M con {l.linderos.sur}; ORIENTE: {l.fondo} M con {l.linderos.oriente}; OCCIDENTE: {l.fondo} M con {l.linderos.occidente}.</p>
       ))}
@@ -222,7 +221,7 @@ export function PromesaDoc({ venta, cliente, lotes }: { venta: Venta; cliente: C
       {venta.modelo === "credito" && (
         <p className="text-justify text-[12px]">El saldo de {cop(venta.montoCredito)} se financia directamente con LOS PROMETIENTES VENDEDORES a una tasa del {pct(venta.tasaMensual)} mensual ({pct(tasaEA(venta.tasaMensual))} efectivo anual), en {venta.plan.length} cuotas fijas de {cop(venta.cuotaFija)}, según la tabla de amortización anexa. Total intereses proyectados: {cop(total(venta.plan, "interes"))}.</p>
       )}
-      <p className="mt-2 text-justify">{empresa.razonSocial.replace(/\.$/, "")} identificada con Nit. No. {empresa.nit.replace(/\./g, "")}, en calidad de PROMOTOR, DESARROLLADOR Y OFERENTE del proyecto URBANIZACION ALEJANDRIA, será quien maneje la caja y efectúe la tesorería de los recursos del proyecto, por tanto, LOS PROPIETARIOS DEL TERRENO, autorizan que {empresa.razonSocial.replace(/\.$/, "")} identificada con Nit. No. {empresa.nit.replace(/\./g, "")}, reciba directamente los dineros provenientes de EL (LA-LOS) PROMETIENTE (S) COMPRADOR (A-ES) para la compra de los inmuebles del proyecto en cualquiera de las siguientes cuentas a nombre de {empresa.razonSocial.replace(/\.$/, "")}:</p>
+      <p className="mt-2 text-justify">{empresa.razonSocial.replace(/\.$/, "")} identificada con Nit. No. {empresa.nit.replace(/\./g, "")}, en calidad de PROMOTOR, DESARROLLADOR Y OFERENTE del proyecto {proyecto.nombreDocs}, será quien maneje la caja y efectúe la tesorería de los recursos del proyecto, por tanto, LOS PROPIETARIOS DEL TERRENO, autorizan que {empresa.razonSocial.replace(/\.$/, "")} identificada con Nit. No. {empresa.nit.replace(/\./g, "")}, reciba directamente los dineros provenientes de EL (LA-LOS) PROMETIENTE (S) COMPRADOR (A-ES) para la compra de los inmuebles del proyecto en cualquiera de las siguientes cuentas a nombre de {empresa.razonSocial.replace(/\.$/, "")}:</p>
       <p className="mt-1 font-bold">{empresa.cuentaRecaudo}</p>
       <p className="mt-2 text-justify">EL PROMOTOR, DESARROLLADOR, y OFERENTE, {empresa.razonSocial.replace(/\.$/, "")}, realizara todos los procesos contables que conlleve el proyecto y será el responsable ante las Entidades correspondientes de las obligaciones tributarias que se generen.</p>
       <p className="mt-2">Adicionalmente se pagará por concepto de gastos administrativos la suma de <b>{cop(venta.gastosAdmin)}</b> en las mismas cuentas antes especificadas.</p>
@@ -244,7 +243,7 @@ export function PromesaDoc({ venta, cliente, lotes }: { venta: Venta; cliente: C
       <p>EL (LA-LOS) PROMETIENTE (S) COMPRADOR (A-ES): {cliente.direccion}</p>
 
       <p className="page-break mt-6 font-bold">SECCIÓN II.DESARROLLO DEL CONTRATO</p>
-      {CLAUSULAS_SECCION_II.map((p, i) => {
+      {CLAUSULAS_SECCION_II.map((t) => t.replaceAll("URBANIZACION ALEJANDRIA", proyecto.nombreDocs)).map((p, i) => {
         const m = p.match(/^((?:[A-ZÁÉÍÓÚÑ]+ ?)+[.:]|PAR[AÁ]GRAFO [A-ZÁÉÍÓÚ]+[.:]?)/);
         return (
           <p key={i} className="mt-2 text-justify">
@@ -282,71 +281,83 @@ export function PromesaDoc({ venta, cliente, lotes }: { venta: Venta; cliente: C
 
 // ---------- ficha técnica del lote (imagen de WhatsApp) ----------
 
+/** Código de lote presente como figura en el plano (mismo criterio que `lotesDeSvg` en catálogo). */
+const enPlano = (svg: string, codigo: string) =>
+  /^[A-Z]+-\d+$/.test(codigo) && new RegExp(`<(?:path|polygon|rect)\\b[^>]*\\bid="${codigo}"`).test(svg);
+
+/** Recorte del plano del proyecto alrededor del lote, resaltado. Se omite si el lote no tiene figura en el plano. */
 function MiniUbicacion({ lote }: { lote: Lote }) {
-  const m = MANZANAS.find((x) => x.letra === lote.manzana)!;
-  const pad = 40;
-  const x0 = m.x - pad, y0 = m.y - pad, w = m.porFila * LOTE_W + pad * 2, h = LOTE_H * 2 + pad * 2;
-  return (
-    <svg viewBox={`${x0} ${y0} ${w} ${h}`} className="w-full">
-      <rect x={x0} y={y0} width={w} height={h} fill="#d8d9d4" />
-      {figuras.filter((f) => f.manzana === lote.manzana).map((f) => (
-        <g key={f.id}>
-          <rect x={f.x} y={f.y} width={LOTE_W} height={LOTE_H} fill={f.id === lote.id ? "#ee733a" : "#eef0ea"} stroke="#8a8a8a" strokeWidth={1} />
-          <text x={f.x + LOTE_W / 2} y={f.y + LOTE_H / 2 + 4} fontSize={10} textAnchor="middle" fill={f.id === lote.id ? "#fff" : "#555"} fontWeight={700}>{f.numero}</text>
-        </g>
-      ))}
-      <rect x={m.x - 4} y={m.y - 4} width={m.porFila * LOTE_W + 8} height={LOTE_H * 2 + 8} fill="none" stroke="#3f9a5c" strokeWidth={4} rx={4} />
-      <text x={m.x + (m.porFila * LOTE_W) / 2} y={y0 + 24} fontSize={14} textAnchor="middle" fontWeight={800}>MANZANA {lote.manzana}</text>
-    </svg>
-  );
+  const { planoSvg } = useStore();
+  const ref = useRef<HTMLDivElement>(null);
+  const [listo, setListo] = useState(false);
+  const hay = !!planoSvg && enPlano(planoSvg, lote.id);
+
+  useEffect(() => {
+    const svg = ref.current?.querySelector("svg");
+    const fig = svg && Array.from(svg.querySelectorAll<SVGGraphicsElement>("[id]")).find((el) => el.id === lote.id);
+    if (!svg || !fig) return;
+    svg.querySelectorAll<SVGElement>("path[id], polygon[id], rect[id]").forEach((el) => {
+      if (/^[A-Z]+-\d+$/.test(el.id)) el.style.fill = el.id === lote.id ? "#ee733a" : "#eef0ea";
+    });
+    fig.style.stroke = "#8a8a8a";
+    const b = fig.getBBox();
+    const lado = Math.max(b.width, b.height) * 4;
+    svg.setAttribute("viewBox", `${b.x + b.width / 2 - lado / 2} ${b.y + b.height / 2 - lado / 2} ${lado} ${lado}`);
+    setListo(true);
+  }, [planoSvg, lote.id]);
+
+  if (!hay) return null;
+  return <div ref={ref} className={`plano ${listo ? "" : "invisible"}`} aria-label={`Ubicación del lote ${lote.id} en el plano`} dangerouslySetInnerHTML={{ __html: planoSvg }} />;
 }
 
+/** Croquis del lote con sus medidas y linderos (sin depender de la geometría del plano). */
 function Croquis({ lote }: { lote: Lote }) {
   const { urbanismo } = useStore();
-  const f = figuras.find((x) => x.id === lote.id)!;
   const numDe = (s: string) => s.match(/lote No\. (\d+)/)?.[1];
+  const esVia = (s: string) => !!s.trim() && !numDe(s);
   const norte = numDe(lote.linderos.norte), sur = numDe(lote.linderos.sur), or = numDe(lote.linderos.oriente), occ = numDe(lote.linderos.occidente);
-  const calleSur = f.fila === "sur";
-  // lote dibujado horizontal-vertical: 6 m de frente (ancho) × 14 m de fondo (alto)
+  // La vía va del lado (norte o sur) cuyo lindero no es otro lote; sin vía conocida no se dibuja.
+  const via = esVia(lote.linderos.sur) ? "sur" : esVia(lote.linderos.norte) ? "norte" : null;
+  const calleSur = via === "sur";
   const W = 120, H = 260, X = 190, Y = 40;
+  const m = (x: number) => x.toFixed(2).replace(".", ",");
   return (
     <svg viewBox="0 0 500 340" className="w-full" fontFamily="Calibri, Arial, sans-serif">
-      {/* franja de vía del lado del frente */}
-      <g>
-        <rect x={20} y={calleSur ? Y + H + 8 : 6} width={460} height={14} fill="#d9d9d9" />
-        <rect x={20} y={calleSur ? Y + H + 22 : 20} width={460} height={8} fill="#a8d08d" />
-        <text x={250} y={calleSur ? Y + H + 19 : 17} fontSize={10} textAnchor="middle" fill="#555">{calleSur ? lote.linderos.sur.toUpperCase() : lote.linderos.norte.toUpperCase()} · CALZADA {urbanismo.calzada} ML · Z. VERDE {urbanismo.zonaVerde} ML · ANDÉN {urbanismo.anden} ML</text>
-      </g>
-      {/* vecinos */}
+      {via && (
+        <g>
+          <rect x={20} y={calleSur ? Y + H + 8 : 6} width={460} height={14} fill="#d9d9d9" />
+          <rect x={20} y={calleSur ? Y + H + 22 : 20} width={460} height={8} fill="#a8d08d" />
+          <text x={250} y={calleSur ? Y + H + 19 : 17} fontSize={10} textAnchor="middle" fill="#555">{(calleSur ? lote.linderos.sur : lote.linderos.norte).toUpperCase()} · CALZADA {urbanismo.calzada} ML · Z. VERDE {urbanismo.zonaVerde} ML · ANDÉN {urbanismo.anden} ML</text>
+        </g>
+      )}
       {occ && <text x={X - 50} y={Y + H / 2} fontSize={56} textAnchor="middle" fill="#bbb" fontWeight={700}>{occ}</text>}
       {or && <text x={X + W + 50} y={Y + H / 2} fontSize={56} textAnchor="middle" fill="#bbb" fontWeight={700}>{or}</text>}
-      {!calleSur && sur && <text x={X + W / 2} y={Y + H + 60} fontSize={22} textAnchor="middle" fill="#bbb" fontWeight={700}>{sur}</text>}
-      {calleSur && norte && <text x={X + W / 2} y={Y - 8} fontSize={22} textAnchor="middle" fill="#bbb" fontWeight={700}>{norte}</text>}
-      {/* lote */}
+      {via !== "sur" && sur && <text x={X + W / 2} y={Y + H + 60} fontSize={22} textAnchor="middle" fill="#bbb" fontWeight={700}>{sur}</text>}
+      {via !== "norte" && norte && <text x={X + W / 2} y={Y - 8} fontSize={22} textAnchor="middle" fill="#bbb" fontWeight={700}>{norte}</text>}
       <rect x={X} y={Y} width={W} height={H} fill="#fff" stroke="#8e44ad" strokeWidth={1.5} />
       <text x={X + W / 2} y={Y + H / 2 + 20} fontSize={64} textAnchor="middle" fontWeight={700}>{lote.numero}</text>
-      <text x={X + W / 2} y={Y + 14} fontSize={11} textAnchor="middle" fill="#2e7d32" fontWeight={700}>{lote.frente.toFixed(2).replace(".", ",")}</text>
-      <text x={X + W / 2} y={Y + H - 5} fontSize={11} textAnchor="middle" fill="#2e7d32" fontWeight={700}>{lote.frente.toFixed(2).replace(".", ",")}</text>
-      <text x={X - 6} y={Y + H / 2} fontSize={11} textAnchor="end" fill="#2e7d32" fontWeight={700}>{lote.fondo.toFixed(2).replace(".", ",")}</text>
-      <text x={X + W + 6} y={Y + H / 2} fontSize={11} fill="#2e7d32" fontWeight={700}>{lote.fondo.toFixed(2).replace(".", ",")}</text>
+      <text x={X + W / 2} y={Y + 14} fontSize={11} textAnchor="middle" fill="#2e7d32" fontWeight={700}>{m(lote.frente)}</text>
+      <text x={X + W / 2} y={Y + H - 5} fontSize={11} textAnchor="middle" fill="#2e7d32" fontWeight={700}>{m(lote.frente)}</text>
+      <text x={X - 6} y={Y + H / 2} fontSize={11} textAnchor="end" fill="#2e7d32" fontWeight={700}>{m(lote.fondo)}</text>
+      <text x={X + W + 6} y={Y + H / 2} fontSize={11} fill="#2e7d32" fontWeight={700}>{m(lote.fondo)}</text>
       <text x={480} y={Y + 4} fontSize={13} textAnchor="end" fontWeight={800}>N ↑</text>
     </svg>
   );
 }
 
 export function FichaLoteDoc({ lote, precio }: { lote: Lote; precio?: number }) {
-  const { urbanismo } = useStore();
+  const { urbanismo, proyecto } = useStore();
   const tipo = lote.esquinero ? "esquinero" : "medianero";
   return (
     <>
       <div className="flex items-center justify-between gap-6">
         <Logo className="w-64" />
-        <div className="text-center text-xl font-extrabold leading-tight">PROYECTO URBANÍSTICO<br />ALEJANDRÍA</div>
+        <div className="text-center text-xl font-extrabold leading-tight">PROYECTO URBANÍSTICO<br />{proyecto.nombreDocs}</div>
       </div>
       <div className="mt-6 grid grid-cols-[1fr_1.6fr] gap-6">
         <div className="space-y-5">
           <div className="border border-black">
-            <div className="border-b border-black p-2 text-center font-bold leading-tight">LOTE #{lote.numero} MANZANA {lote.manzana}<br />URBANIZACIÓN ALEJANDRÍA</div>
+            <div className="border-b border-black p-2 text-center font-bold leading-tight">LOTE #{lote.numero} MANZANA {lote.manzana}<br />{proyecto.nombreDocs}</div>
             <div className="p-2"><MiniUbicacion lote={lote} /></div>
           </div>
           <div className="border border-black">

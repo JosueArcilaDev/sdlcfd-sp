@@ -78,3 +78,39 @@ test("asesor vende, cartera cobra, gerencia reversa y otro asesor no ve la venta
   const respuesta = await page.goto(urlVenta);
   expect(respuesta?.status()).toBe(404);
 });
+
+test("la ficha del lote no depende de la geometría de ejemplo: plano nuevo y lotes sin figura", async ({ page }) => {
+  const errores: string[] = [];
+  page.on("pageerror", (e) => errores.push(e.message));
+  const NOMBRE_DOCS = "URBANIZACIÓN ALEJANDRÍA"; // proyecto.nombreDocs sembrado
+
+  await ingresar(page, "gerencia@demo.local");
+  // Con el plano sembrado, G-07 tiene figura: se muestra su ubicación.
+  await page.goto("/lotes/G-07/ficha");
+  await expect(page.getByRole("heading", { name: "Ficha técnica · Lote 7 Manzana G" })).toBeVisible();
+  await expect(page.getByLabel("Ubicación del lote G-07 en el plano")).toBeVisible();
+  await expect(page.getByText(NOMBRE_DOCS).first()).toBeVisible();
+
+  // Gerencia reemplaza el plano por uno con un solo lote nuevo (Z-01): se crea sin medidas ni linderos.
+  await page.goto("/mapa");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "plano-nuevo.svg",
+    mimeType: "image/svg+xml",
+    buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect id="Z-01" x="10" y="10" width="30" height="60"/></svg>'),
+  });
+  await expect(page.getByText("Plano reemplazado con")).toBeVisible();
+
+  // Lote creado por el plano nuevo (fuera de la geometría de ejemplo).
+  await page.goto("/lotes/Z-01/ficha");
+  await expect(page.getByRole("heading", { name: "Ficha técnica · Lote 1 Manzana Z" })).toBeVisible();
+  await expect(page.getByText(NOMBRE_DOCS).first()).toBeVisible();
+  await expect(page.getByLabel("Ubicación del lote Z-01 en el plano")).toBeVisible();
+
+  // Lote cuyo código ya no está en el plano: se omite el recorte, la ficha sigue.
+  await page.goto("/lotes/G-07/ficha");
+  await expect(page.getByRole("heading", { name: "Ficha técnica · Lote 7 Manzana G" })).toBeVisible();
+  await expect(page.getByText(NOMBRE_DOCS).first()).toBeVisible();
+  await expect(page.getByLabel("Ubicación del lote G-07 en el plano")).toHaveCount(0);
+
+  expect(errores).toEqual([]);
+});
