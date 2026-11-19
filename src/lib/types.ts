@@ -94,6 +94,8 @@ export interface Venta {
   gastosAdmin: number;
   pagos: Pago[];
   eventos: EventoVenta[];
+  /** Nombre del asesor que firmó la venta (si se conoce). */
+  asesor?: string;
 }
 
 export interface NuevaVentaInput {

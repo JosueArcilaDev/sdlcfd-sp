@@ -30,14 +30,44 @@ export function Card({ children, className = "", title, actions }: { children: R
   );
 }
 
-export function Stat({ label, value, hint, tone = "default" }: { label: string; value: ReactNode; hint?: ReactNode; tone?: "default" | "danger" | "good" }) {
+export function Stat({
+  label,
+  value,
+  hint,
+  tone = "default",
+  onClick,
+  activo,
+  controla,
+}: {
+  label: string;
+  value: ReactNode;
+  hint?: ReactNode;
+  tone?: "default" | "danger" | "good";
+  /** Con `onClick` la tarjeta es un botón (abre un detalle); `activo` la resalta. */
+  onClick?: () => void;
+  activo?: boolean;
+  /** id del panel que abre (aria-controls). */
+  controla?: string;
+}) {
   const color = tone === "danger" ? "text-red-700" : tone === "good" ? "text-emerald-700" : "text-black/85";
-  return (
-    <div className="rounded-xl border border-black/6 bg-white p-4 shadow-sm">
+  const contenido = (
+    <>
       <div className="text-xs font-medium text-black/50">{label}</div>
       <div className={`num mt-1 text-2xl font-bold tracking-tight ${color}`}>{value}</div>
       {hint && <div className="mt-1 text-xs text-black/50">{hint}</div>}
-    </div>
+    </>
+  );
+  if (!onClick) return <div className="rounded-xl border border-black/6 bg-white p-4 shadow-sm">{contenido}</div>;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={!!activo}
+      aria-controls={controla}
+      className={`rounded-xl border bg-white p-4 text-left shadow-sm outline-none transition hover:border-brand-500/60 hover:shadow-md focus-visible:ring-2 focus-visible:ring-brand-500 ${activo ? "border-brand-500 ring-2 ring-brand-500/40" : "border-black/6"}`}
+    >
+      {contenido}
+    </button>
   );
 }
 
