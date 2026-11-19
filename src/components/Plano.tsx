@@ -27,6 +27,7 @@ export function Plano({
   useEffect(() => {
     const root = ref.current;
     if (!root) return;
+    let elegido: SVGElement | null = null;
     root.querySelectorAll<SVGElement>("[id]").forEach((el) => {
       const estado = estadoDe(el.id);
       if (!estado) return;
@@ -34,7 +35,13 @@ export function Plano({
       el.dataset.estado = estado;
       el.dataset.sel = el.id === seleccionado ? "1" : "0";
       el.dataset.oculto = visible && !visible(el.id) ? "1" : "0";
+      if (el.id === seleccionado) elegido = el;
     });
+    // Con un lote seleccionado, el resto se pinta en grises (CSS `.plano[data-seleccion="1"]`).
+    root.dataset.seleccion = elegido ? "1" : "0";
+    // El SVG no tiene z-index: se pasa la figura al final de su grupo para que su borde no quede tapado por las vecinas.
+    const fig = elegido as SVGElement | null;
+    if (fig?.parentNode && fig.parentNode.lastElementChild !== fig) fig.parentNode.appendChild(fig);
   }, [svg, estadoDe, seleccionado, visible]);
 
   const loteDe = (t: EventTarget | null) => {

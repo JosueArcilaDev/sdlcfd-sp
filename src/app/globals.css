@@ -45,6 +45,10 @@ body {
 .plano .lote[data-estado="bloqueado"] { fill: var(--color-bloqueado); }
 .plano .lote[data-oculto="1"] { opacity: .15; }
 .plano .lote[data-sel="1"] { stroke: var(--color-brand-500); stroke-width: 4; }
+/* Con un lote seleccionado: los demás en grises oscuros y el elegido con su color y un borde destacado. */
+.plano[data-seleccion="1"] .lote:not([data-sel="1"]) { filter: grayscale(1) brightness(0.42); }
+.plano[data-seleccion="1"] .lote:not([data-sel="1"]):hover { filter: grayscale(1) brightness(0.62); }
+.plano[data-seleccion="1"] .lote[data-sel="1"] { stroke: var(--color-brand-500); stroke-width: 5; filter: drop-shadow(0 0 6px rgb(238 115 58 / 0.9)); }
 
 /* ---- documentos imprimibles (promesa, recibo, ficha, tabla) ---- */
 .doc { background: #fff; color: #000; font-family: "Calibri", "Carlito", Arial, sans-serif; }

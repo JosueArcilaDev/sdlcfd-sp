@@ -96,10 +96,13 @@ function Mapa() {
             })}
             <div className="ml-auto"><Leyenda conteo={conteo} /></div>
           </div>
-          <Plano svg={s.planoSvg} estadoDe={estadoDe} seleccionado={sel} visible={visible} onSelect={setSel} onHover={setHover} />
+          <Plano svg={s.planoSvg} estadoDe={estadoDe} seleccionado={sel} visible={visible} onSelect={(id) => setSel((x) => (x === id ? null : id))} onHover={setHover} />
         </Card>
 
-        <Card title={lote ? `Lote ${lote.numero} · Manzana ${lote.manzana}` : "Detalle del lote"}>
+        <Card
+          title={lote ? `Lote ${lote.numero} · Manzana ${lote.manzana}` : "Detalle del lote"}
+          actions={sel && <button type="button" onClick={() => setSel(null)} className="rounded-lg px-2 py-1 text-xs font-semibold text-black/60 hover:bg-black/5">Quitar selección</button>}
+        >
           {!lote ? <p className="text-sm text-black/50">Selecciona un lote en el plano.</p> : <DetalleLote id={lote.id} onSeparar={() => setSeparar(true)} />}
         </Card>
       </div>
