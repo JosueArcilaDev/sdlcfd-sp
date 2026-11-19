@@ -2,8 +2,9 @@ import { z } from "zod";
 
 const esProduccion = () => process.env.NODE_ENV === "production";
 
-function esquema(produccion: boolean) {
-  const obligatoriaEnProduccion = produccion ? z.string().min(1) : z.string().min(1).optional();
+/** En modo demostración (DEMO=1) no hay Neon ni R2: la BD es PGlite en memoria. */
+function esquema(produccion: boolean, demo = false) {
+  const obligatoriaEnProduccion = produccion && !demo ? z.string().min(1) : z.string().min(1).optional();
   return z.object({
     // En desarrollo puede faltar o empezar por "pglite:".
     DATABASE_URL: obligatoriaEnProduccion,
@@ -25,7 +26,7 @@ let cache: Env | undefined;
 
 /** Valida las variables de entorno (solo al primer acceso, no al importar). */
 export function leerEnv(fuente: NodeJS.ProcessEnv = process.env, produccion = esProduccion()): Env {
-  const resultado = esquema(produccion).safeParse(fuente);
+  const resultado = esquema(produccion, fuente.DEMO === "1").safeParse(fuente);
   if (!resultado.success) {
     const detalle = resultado.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
     throw new Error(`Variables de entorno inválidas: ${detalle}`);

@@ -1,5 +1,15 @@
+const demo = process.env.DEMO === "1";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Modo demostración (DEMO=1): la UI lo sabe en el cliente y en el servidor sin leer process.env.DEMO.
+  env: { NEXT_PUBLIC_DEMO: demo ? "1" : "" },
+  // Con DEMO=1 la BD en memoria se migra al arrancar: las migraciones y el WASM/datos de PGlite viajan en el bundle de Vercel.
+  ...(demo && {
+    outputFileTracingIncludes: {
+      "/**": ["./drizzle/**/*", "./node_modules/@electric-sql/pglite/dist/**/*.{wasm,data}"],
+    },
+  }),
   // PGlite (BD local de desarrollo) carga su WASM por ruta de archivo: no se puede empaquetar.
   serverExternalPackages: ["@electric-sql/pglite"],
   // El indicador de desarrollo de Next tapa el botón "Salir" de la barra lateral (abajo a la izquierda).

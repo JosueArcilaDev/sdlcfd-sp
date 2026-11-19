@@ -3,6 +3,7 @@ import { drizzle as drizzleNeon } from "drizzle-orm/neon-serverless";
 import { drizzle as drizzlePglite } from "drizzle-orm/pglite";
 import ws from "ws";
 import { env } from "../env";
+import { crearDbDemo } from "./demo";
 import { configDb } from "./driver";
 import * as schema from "./schema";
 import type { Db } from "./schema";
@@ -17,7 +18,9 @@ const cache = globalThis as unknown as { __sdlcfdDb?: Db };
 export function getDb(): Db {
   if (cache.__sdlcfdDb) return cache.__sdlcfdDb;
   const cfg = configDb(env.DATABASE_URL);
-  if (cfg.modo === "pglite") {
+  if (cfg.modo === "memoria") {
+    cache.__sdlcfdDb = crearDbDemo(() => (cache.__sdlcfdDb = undefined));
+  } else if (cfg.modo === "pglite") {
     cache.__sdlcfdDb = drizzlePglite(cfg.directorio, { schema, casing: "snake_case" }) as unknown as Db;
   } else {
     neonConfig.webSocketConstructor = ws;
