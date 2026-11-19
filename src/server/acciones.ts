@@ -3,37 +3,53 @@
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
+import { after } from "next/server";
 import { getDb } from "@/db";
-import { proyecto } from "@/db/schema";
+import { documento, proyecto } from "@/db/schema";
 import { hoyBogota } from "@/lib/fecha";
 import type { AccionUI, ResultadoAccion } from "@/lib/store";
 import { crearCliente, crearProyecto, editarEmpresa, editarLote, editarProyecto, liberarSeparacion, reemplazarPlano, separarLote } from "@/modules/catalogo";
+import { generarPdf } from "@/modules/documentos";
 import { ErrorNegocio, type Actor } from "@/modules/comun";
 import { registrarAbonoExtra, registrarPago, reversarPago } from "@/modules/pagos";
 import { crearVenta, refinanciarVenta } from "@/modules/ventas";
+import { depsPdf } from "./pdf";
 import { actorActual, proyectoActual } from "./sesion";
 
 const UN_ANIO = 60 * 60 * 24 * 365;
 
-async function aplicar(actor: Actor, proyectoId: string, hoy: string, a: AccionUI): Promise<string | undefined> {
+/** Ids de los documentos recién creados cuyo PDF se guarda después de responder. */
+async function documentosDe(filtro: ReturnType<typeof eq>): Promise<string[]> {
+  return (await getDb().select({ id: documento.id }).from(documento).where(filtro)).map((d) => d.id);
+}
+
+async function aplicar(actor: Actor, proyectoId: string, hoy: string, a: AccionUI, generar: string[]): Promise<string | undefined> {
   const db = getDb();
   switch (a.type) {
     case "crearCliente":
       return (await crearCliente(db, actor, a.cliente)).id;
-    case "crearVenta":
-      return (await crearVenta(db, actor, { ...a.input, proyectoId, hoy, claveIdempotencia: a.claveIdempotencia })).ventaId;
+    case "crearVenta": {
+      const { ventaId } = await crearVenta(db, actor, { ...a.input, proyectoId, hoy, claveIdempotencia: a.claveIdempotencia });
+      generar.push(...(await documentosDe(eq(documento.ventaId, ventaId))));
+      return ventaId;
+    }
     case "separar":
       return (await separarLote(db, actor, { proyectoId, codigo: a.loteId, clienteId: a.clienteId, valor: a.valor, hoy })).id;
     case "liberar":
       await liberarSeparacion(db, actor, { proyectoId, codigo: a.loteId });
       return undefined;
     case "pagar":
-      return (await registrarPago(db, actor, { ventaId: a.ventaId, monto: a.monto, fecha: a.fecha, medio: a.medio, hoy, claveIdempotencia: a.claveIdempotencia })).pagoId;
-    case "abonoExtra":
-      return (await registrarAbonoExtra(db, actor, { ventaId: a.ventaId, monto: a.monto, fecha: a.fecha, medio: a.medio, hoy, claveIdempotencia: a.claveIdempotencia })).pagoId;
-    case "refinanciar":
-      await refinanciarVenta(db, actor, { ventaId: a.ventaId, input: { ...a.input, hoy } });
+    case "abonoExtra": {
+      const registrar = a.type === "pagar" ? registrarPago : registrarAbonoExtra;
+      const { pagoId } = await registrar(db, actor, { ventaId: a.ventaId, monto: a.monto, fecha: a.fecha, medio: a.medio, hoy, claveIdempotencia: a.claveIdempotencia });
+      generar.push(...(await documentosDe(eq(documento.pagoId, pagoId))));
+      return pagoId;
+    }
+    case "refinanciar": {
+      const { otrosi } = await refinanciarVenta(db, actor, { ventaId: a.ventaId, input: { ...a.input, hoy } });
+      generar.push(...(await documentosDe(and(eq(documento.ventaId, a.ventaId), eq(documento.tipo, "otrosi"), eq(documento.numero, otrosi))!)));
       return undefined;
+    }
     case "reversar":
       return (await reversarPago(db, actor, { pagoId: a.pagoId, motivo: a.motivo, hoy })).pagoId;
     case "reemplazarPlano":
@@ -65,7 +81,20 @@ export async function ejecutar(accion: AccionUI): Promise<ResultadoAccion> {
   const actor = await actorActual();
   try {
     const proyectoId = await proyectoActual(actor);
-    const id = await aplicar(actor, proyectoId, hoyBogota(), accion);
+    const generar: string[] = [];
+    const id = await aplicar(actor, proyectoId, hoyBogota(), accion, generar);
+    if (generar.length) {
+      // Mejor esfuerzo: un fallo del render nunca afecta la operación (el PDF se genera al descargarlo).
+      after(async () => {
+        for (const docId of generar) {
+          try {
+            await generarPdf(getDb(), docId, depsPdf());
+          } catch (e) {
+            console.error(`[generarPdf ${docId}]`, e);
+          }
+        }
+      });
+    }
     revalidatePath("/", "layout");
     return id ? { ok: true, id } : { ok: true };
   } catch (e) {

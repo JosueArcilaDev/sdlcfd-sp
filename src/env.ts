@@ -15,6 +15,8 @@ function esquema(produccion: boolean) {
     R2_SECRET_ACCESS_KEY: obligatoriaEnProduccion,
     R2_BUCKET: obligatoriaEnProduccion,
     TOKEN_INTERNO_SECRET: z.string().min(1),
+    APP_URL: z.string().url().optional(),
+    CHROME_WS: z.string().min(1).optional(),
     CHROME_PATH: z.string().min(1).optional(),
   });
 }

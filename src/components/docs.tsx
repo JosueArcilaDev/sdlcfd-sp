@@ -12,7 +12,7 @@ import { MODELO_LABEL, cop, fechaContrato, num, partesFecha, pct } from "@/lib/f
 import { describeLotes, useStore } from "@/lib/store";
 import type { Cliente, Lote, Pago, Venta } from "@/lib/types";
 
-export function DocPage({ children, volver, titulo }: { children: ReactNode; volver: string; titulo: string }) {
+export function DocPage({ children, volver, titulo, documentoId }: { children: ReactNode; volver: string; titulo: string; documentoId?: string }) {
   return (
     <div>
       <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -20,7 +20,12 @@ export function DocPage({ children, volver, titulo }: { children: ReactNode; vol
           <Link href={volver} className="text-sm text-brand-700 hover:underline">← Volver</Link>
           <h1 className="text-xl font-bold">{titulo}</h1>
         </div>
-        <button onClick={() => window.print()} className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-600">Imprimir / Guardar PDF</button>
+        <div className="flex items-center gap-2">
+          {documentoId && (
+            <a href={`/api/documentos/${documentoId}`} target="_blank" rel="noreferrer" className="rounded-lg border border-brand-500 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50">Descargar PDF</a>
+          )}
+          <button onClick={() => window.print()} className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-600">{documentoId ? "Imprimir" : "Imprimir / Guardar PDF"}</button>
+        </div>
       </div>
       <div className="doc print-reset mx-auto max-w-[850px] rounded-sm border border-black/10 px-12 py-10 text-[13px] leading-relaxed shadow-sm">{children}</div>
     </div>

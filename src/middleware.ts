@@ -1,27 +1,32 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse, type NextRequest } from "next/server";
+import { esPublica } from "./lib/rutas";
+import { verificarToken } from "./server/token-interno";
 
-const PUBLICAS = ["/ingresar", "/api/auth", "/_next"];
-const ESTATICO = /\.(?:png|jpe?g|gif|svg|webp|avif|ico|txt|xml|woff2?|css|js|map)$/i;
-
-function esPublica(pathname: string): boolean {
-  if (pathname === "/favicon.ico" || ESTATICO.test(pathname)) return true;
-  return PUBLICAS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
-}
-
-/**
- * Punto de extensión de la Task 14: aquí se aceptará `?t=<token interno>` (render de PDF) como alternativa a la cookie.
- * Por ahora nunca autoriza.
- */
-function tieneTokenInternoValido(_req: NextRequest): boolean {
-  return false;
-}
+/** Cabeceras que solo el middleware puede fijar (el cliente no puede falsificarlas). */
+const CABECERA_RENDER = "x-render-interno";
+const CABECERA_RENDER_PROYECTO = "x-render-proyecto";
 
 export function middleware(req: NextRequest) {
-  const { pathname } = req.nextUrl;
-  if (esPublica(pathname)) return NextResponse.next();
-  if (getSessionCookie(req) || tieneTokenInternoValido(req)) return NextResponse.next();
+  const { pathname, searchParams } = req.nextUrl;
+  const headers = new Headers(req.headers);
+  headers.delete(CABECERA_RENDER);
+  headers.delete(CABECERA_RENDER_PROYECTO);
+  const siguiente = () => NextResponse.next({ request: { headers } });
+
+  if (esPublica(pathname)) return siguiente();
+
+  // Render de PDF: `?t=` válido para esta ruta exacta equivale al actor SISTEMA (solo lectura).
+  const t = searchParams.get("t");
+  if (t && verificarToken(t, pathname)) {
+    headers.set(CABECERA_RENDER, "1");
+    const proyecto = searchParams.get("proyecto");
+    if (proyecto) headers.set(CABECERA_RENDER_PROYECTO, proyecto);
+    return siguiente();
+  }
+  if (getSessionCookie(req)) return siguiente();
   return NextResponse.redirect(new URL("/ingresar", req.url));
 }
 
-export const config = { matcher: ["/((?!_next/static|_next/image).*)"] };
+// Runtime Node: la verificación del token usa node:crypto (síncrono).
+export const config = { runtime: "nodejs", matcher: ["/((?!_next/static|_next/image).*)"] };

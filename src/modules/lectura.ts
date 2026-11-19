@@ -25,12 +25,13 @@ async function construirVentas(db: Db, filas: VentaRow[]): Promise<Venta[]> {
     ),
     enLotes(ids, (x) => db.select().from(pago).where(inArray(pago.ventaId, x)).orderBy(asc(pago.fecha), asc(pago.creadoAt))),
     enLotes(ids, (x) => db.select().from(aplicacion).where(inArray(aplicacion.ventaId, x))),
-    enLotes(ids, (x) => db.select({ id: documento.id, pagoId: documento.pagoId }).from(documento).where(and(inArray(documento.ventaId, x), eq(documento.tipo, "recibo")))),
+    enLotes(ids, (x) => db.select({ id: documento.id, pagoId: documento.pagoId, ventaId: documento.ventaId, tipo: documento.tipo }).from(documento).where(and(inArray(documento.ventaId, x), inArray(documento.tipo, ["recibo", "promesa"])))),
   ]);
 
   const codigosPorVenta = new Map<string, string[]>();
   for (const l of lotesVenta) codigosPorVenta.set(l.ventaId, [...(codigosPorVenta.get(l.ventaId) ?? []), l.codigo]);
   const docPorPago = new Map(docs.filter((d) => d.pagoId).map((d) => [d.pagoId!, d.id]));
+  const promesaPorVenta = new Map(docs.filter((d) => d.tipo === "promesa").map((d) => [d.ventaId, d.id]));
   const apsPorPago = new Map<string, typeof aps>();
   const apsPorVenta = new Map<string, typeof aps>();
   for (const a of aps) {
@@ -100,6 +101,7 @@ async function construirVentas(db: Db, filas: VentaRow[]): Promise<Venta[]> {
       gastosAdmin: v.gastosAdmin,
       pagos: pagosUi,
       eventos,
+      ...(promesaPorVenta.has(v.id) ? { documentoId: promesaPorVenta.get(v.id) } : {}),
     };
   });
 }

@@ -94,6 +94,7 @@ export interface Venta {
   gastosAdmin: number;
   pagos: Pago[];
   eventos: EventoVenta[];
+  documentoId?: string; // documento de la promesa (PDF guardado)
 }
 
 export interface NuevaVentaInput {

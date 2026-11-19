@@ -12,7 +12,7 @@ export default function Recibo() {
   const c = v && s.cliente(v.clienteId);
   if (!v || !p || !c || p.tipo === "reverso") return <p>Recibo no encontrado.</p>;
   return (
-    <DocPage volver={`/ventas/${v.id}`} titulo={`Recibo ${p.recibo}${p.estado === "reversado" ? " (anulado)" : ""}`}>
+    <DocPage volver={`/ventas/${v.id}`} titulo={`Recibo ${p.recibo}${p.estado === "reversado" ? " (anulado)" : ""}`} documentoId={p.documentoId}>
       <ReciboDoc venta={v} pago={p} cliente={c} />
     </DocPage>
   );
