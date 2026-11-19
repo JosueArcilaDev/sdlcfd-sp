@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 import { fecha } from "@/lib/format";
+import { MODO_DEMO } from "@/lib/demo";
 import { useStore } from "@/lib/store";
 import type { Accion } from "@/modules/permisos";
 import { cambiarProyecto } from "@/server/acciones";
@@ -105,6 +106,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <Icon d="M4 6h16M4 12h16M4 18h16" />
           </button>
           <div className="hidden text-sm text-black/50 lg:block">Hoy · {fecha(s.hoy)}</div>
+          {MODO_DEMO && <div role="note" className="rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-800">Demostración · datos ficticios</div>}
           <div className="rounded-full bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700">{s.usuario.nombre} · {ROL_LABEL[s.usuario.rol]}</div>
         </header>
         <main className="print-reset mx-auto max-w-7xl p-4 lg:p-8">{children}</main>
