@@ -241,3 +241,13 @@ export async function cargarBitacora(
     .offset((pagina - 1) * TAMANO_PAGINA_BITACORA);
   return { filas, total, pagina, totalPaginas: Math.max(1, Math.ceil(total / TAMANO_PAGINA_BITACORA)) };
 }
+
+/** Opciones de los filtros de la bitácora: usuarios (con nombre cuando existen) y entidades que aparecen en ella. */
+export async function opcionesBitacora(db: Db, actor: Actor): Promise<{ usuarios: { id: string; nombre: string }[]; entidades: string[] }> {
+  exigir(actor, "bitacora.ver");
+  const [usuarios, entidades] = await Promise.all([
+    db.selectDistinct({ id: bitacora.usuarioId, nombre: user.name }).from(bitacora).leftJoin(user, eq(user.id, bitacora.usuarioId)).orderBy(asc(user.name)),
+    db.selectDistinct({ entidad: bitacora.entidad }).from(bitacora).orderBy(asc(bitacora.entidad)),
+  ]);
+  return { usuarios: usuarios.map((u) => ({ id: u.id, nombre: u.nombre ?? u.id })), entidades: entidades.map((e) => e.entidad) };
+}

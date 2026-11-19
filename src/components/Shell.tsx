@@ -19,6 +19,9 @@ const NAV: { href: string; label: string; icon: string; permiso?: Accion }[] = [
   { href: "/simulador", label: "Tabla de amortización", icon: "M4 4h16v16H4zM4 9h16M4 14h16M9 4v16" },
   { href: "/lotes", label: "Lotes", icon: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" },
   { href: "/clientes", label: "Clientes", icon: "M16 19v-1a4 4 0 00-4-4H7a4 4 0 00-4 4v1M9.5 10a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM21 19v-1a4 4 0 00-3-3.87M16 3.13a3.5 3.5 0 010 6.75" },
+  { href: "/config/empresa", label: "Empresa", icon: "M3 21h18M5 21V7l7-4 7 4v14M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4", permiso: "config.editar" },
+  { href: "/config/proyecto", label: "Proyecto", icon: "M4 7h16M4 12h16M4 17h10M18 15v4M16 17h4", permiso: "config.editar" },
+  { href: "/config/bitacora", label: "Bitácora", icon: "M7 3h10a2 2 0 012 2v14a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2zM9 8h6M9 12h6M9 16h4", permiso: "bitacora.ver" },
   { href: "/config/usuarios", label: "Usuarios", icon: "M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 004.6 15a1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.6a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z", permiso: "usuarios.gestionar" },
 ];
 
@@ -73,7 +76,7 @@ export function Shell({ children }: { children: ReactNode }) {
           )}
           <div className="text-xs text-black/50">{s.proyecto.municipio}</div>
         </div>
-        <nav className="flex-1 space-y-0.5 px-3">
+        <nav className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3">
           {NAV.filter((n) => !n.permiso || s.puede(n.permiso)).map((n) => (
             <Link
               key={n.href}

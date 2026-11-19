@@ -7,7 +7,7 @@ import { getDb } from "@/db";
 import { proyecto } from "@/db/schema";
 import { hoyBogota } from "@/lib/fecha";
 import type { AccionUI, ResultadoAccion } from "@/lib/store";
-import { crearCliente, liberarSeparacion, reemplazarPlano, separarLote } from "@/modules/catalogo";
+import { crearCliente, crearProyecto, editarEmpresa, editarLote, editarProyecto, liberarSeparacion, reemplazarPlano, separarLote } from "@/modules/catalogo";
 import { ErrorNegocio, type Actor } from "@/modules/comun";
 import { registrarAbonoExtra, registrarPago, reversarPago } from "@/modules/pagos";
 import { crearVenta, refinanciarVenta } from "@/modules/ventas";
@@ -38,6 +38,17 @@ async function aplicar(actor: Actor, proyectoId: string, hoy: string, a: AccionU
       return (await reversarPago(db, actor, { pagoId: a.pagoId, motivo: a.motivo, hoy })).pagoId;
     case "reemplazarPlano":
       await reemplazarPlano(db, actor, proyectoId, a.svg);
+      return undefined;
+    case "editarEmpresa":
+      await editarEmpresa(db, actor, a.empresa);
+      return undefined;
+    case "editarProyecto":
+      await editarProyecto(db, actor, proyectoId, a.proyecto);
+      return undefined;
+    case "crearProyecto":
+      return (await crearProyecto(db, actor, { ...a.proyecto, planoSvg: a.planoSvg })).id;
+    case "editarLote":
+      await editarLote(db, actor, proyectoId, a.loteId, a.cambios);
       return undefined;
     case "cambiarProyecto": {
       const id = /^[0-9a-f-]{36}$/i.test(a.proyectoId) ? a.proyectoId : "";

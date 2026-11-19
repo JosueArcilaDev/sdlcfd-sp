@@ -9,6 +9,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import { resumen, type Cuota, type RefinanciacionInput } from "@/lib/finance";
 import { construirPlan } from "@/lib/finance/construir-plan";
 import type { Cliente, Datos, EstadoLote, Lote, MedioPago, NuevaVentaInput, Venta } from "@/lib/types";
+import type { CambiosLote, EmpresaInput, ProyectoInput } from "@/modules/catalogo";
 import { puede as puedeRol, type Accion } from "@/modules/permisos";
 import { ejecutar } from "@/server/acciones";
 
@@ -28,7 +29,11 @@ export type AccionUI =
   | { type: "refinanciar"; ventaId: string; input: Omit<RefinanciacionInput, "hoy"> }
   | { type: "reversar"; pagoId: string; motivo: string }
   | { type: "reemplazarPlano"; svg: string }
-  | { type: "cambiarProyecto"; proyectoId: string };
+  | { type: "cambiarProyecto"; proyectoId: string }
+  | { type: "editarEmpresa"; empresa: EmpresaInput }
+  | { type: "editarProyecto"; proyecto: ProyectoInput }
+  | { type: "crearProyecto"; proyecto: ProyectoInput; planoSvg: string }
+  | { type: "editarLote"; loteId: string; cambios: CambiosLote };
 
 export type ResultadoAccion = { ok: true; id?: string } | { ok: false; error: string };
 

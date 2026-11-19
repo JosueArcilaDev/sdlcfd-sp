@@ -114,3 +114,68 @@ test("la ficha del lote no depende de la geometría de ejemplo: plano nuevo y lo
 
   expect(errores).toEqual([]);
 });
+
+test("gerencia cambia la tasa de mora y un lote; la bitácora lo muestra y el asesor no la ve", async ({ page }) => {
+  await ingresar(page, "gerencia@demo.local");
+
+  // Tasa de mora 2 % -> 2,1 % (se guarda como fracción 0.021).
+  await page.goto("/config/proyecto");
+  const tasa = page.getByLabel("Tasa de mora mensual %").first(); // el formulario de edición va antes que el de crear proyecto
+  await expect(tasa).toHaveValue("2");
+  await tasa.fill("2,1");
+  await page.getByRole("button", { name: "Guardar proyecto" }).click();
+  await expect(page.getByText("Proyecto guardado")).toBeVisible();
+
+  // Edición de un lote: el precio nuevo aparece en la lista.
+  await page.goto("/lotes/G-08/editar");
+  await page.getByLabel("Precio").fill("70.000.000");
+  await page.getByRole("button", { name: "Guardar lote" }).click();
+  await expect(page.getByText("Lote guardado")).toBeVisible();
+  await page.goto("/lotes");
+  await expect(page.getByRole("row").filter({ hasText: "G-08" }).getByText(/\$\s?70\.000\.000/)).toBeVisible();
+
+  // Bitácora: editarProyecto con antes 0.02 y después 0.021.
+  await page.goto("/config/bitacora");
+  const fila = page.getByRole("row").filter({ hasText: "editarProyecto" }).first();
+  await expect(fila).toBeVisible();
+  await expect(fila.getByText("condiciones.tasaMoraMensual")).toBeVisible();
+  await expect(fila.getByText("0.02", { exact: true })).toBeVisible();
+  await expect(fila.getByText("0.021", { exact: true })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "editarLote" }).first()).toBeVisible();
+  await salir(page);
+
+  // El asesor no ve la configuración ni la bitácora.
+  await ingresar(page, "asesor@demo.local");
+  for (const ruta of ["/config/bitacora", "/config/proyecto", "/config/empresa", "/lotes/G-08/editar"]) {
+    const respuesta = await page.goto(ruta);
+    expect(respuesta?.status(), ruta).toBe(404);
+  }
+});
+
+test("gerencia crea un proyecto con un plano SVG y se sanea el contenido activo", async ({ page }) => {
+  await ingresar(page, "gerencia@demo.local");
+  await page.goto("/config/proyecto");
+  const crear = page.locator("section").filter({ hasText: "Crear proyecto nuevo" });
+  await crear.getByLabel("Nombre", { exact: true }).fill("Urbanización Los Pinos");
+  await crear.getByLabel("Nombre en los documentos").fill("URBANIZACIÓN LOS PINOS");
+  await crear.getByLabel("Ubicación").fill("vereda El Pino");
+  await crear.getByLabel("Municipio").fill("Tuluá, Valle del Cauca");
+  await crear.getByLabel("Licencia de urbanismo").fill("Resolución No. 55 del 3 de mayo de 2022");
+  await crear.getByLabel("Matrícula inmobiliaria global").fill("384-1");
+  await crear.getByLabel("Cédula catastral global").fill("00-01");
+  await crear.locator('input[type="file"]').setInputFiles({
+    name: "pinos.svg",
+    mimeType: "image/svg+xml",
+    buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" onload="window.__xss=1"><script>window.__xss=2</script><rect id="K-01" x="1" y="1" width="9" height="9" onclick="window.__xss=3"/></svg>'),
+  });
+  await crear.getByRole("button", { name: "Crear proyecto" }).click();
+  await expect(page.getByText("Proyecto creado")).toBeVisible();
+
+  // El proyecto nuevo queda activo: su lote existe y el plano no conserva scripts ni manejadores.
+  await page.goto("/mapa");
+  await expect(page.getByRole("heading", { name: /Los Pinos/ })).toBeVisible();
+  const plano = page.locator(".plano");
+  await expect(plano.locator("#K-01")).toHaveCount(1);
+  expect(await plano.innerHTML()).not.toMatch(/script|onload|onclick/i);
+  expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
+});

@@ -52,7 +52,7 @@ export default function Lotes() {
                     <td className="text-right font-semibold">{cop(l.precio)}</td>
                     <td className="pl-4"><BadgeLote estado={s.estadoLote(l)} /></td>
                     <td>{cli ? (v ? <Link href={`/ventas/${v.id}`} className="hover:underline">{cli.nombre}</Link> : cli.nombre) : sep ? <span className="text-black/50">Separado (otro asesor)</span> : <span className="text-black/30">—</span>}</td>
-                    <td className="text-right"><Link href={`/lotes/${l.id}/ficha`} className="text-xs font-semibold text-brand-700 hover:underline">Ficha</Link></td>
+                    <td className="text-right"><Link href={`/lotes/${l.id}/ficha`} className="text-xs font-semibold text-brand-700 hover:underline">Ficha</Link>{s.puede("lote.editar") && <Link href={`/lotes/${l.id}/editar`} className="ml-3 text-xs font-semibold text-brand-700 hover:underline">Editar</Link>}</td>
                   </tr>
                 );
               })}

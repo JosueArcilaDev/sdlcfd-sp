@@ -7,7 +7,7 @@ import { resumen } from "../lib/finance";
 import { EMPRESA } from "../config/empresa";
 import { crearCliente, separarLote } from "./catalogo";
 import { NoEncontrado, SinPermiso, type Actor } from "./comun";
-import { cargarBitacora, cargarDatos, cargarVenta } from "./lectura";
+import { cargarBitacora, cargarDatos, cargarVenta, opcionesBitacora } from "./lectura";
 import { registrarAbonoExtra, reversarPago } from "./pagos";
 import { cuotasVenta } from "./plan";
 import { crearVenta } from "./ventas";
@@ -189,6 +189,14 @@ describe("cargarBitacora", () => {
     expect((await cargarBitacora(db, gerente, { pagina: 1, desde: "2026-11-10", hasta: "2026-11-10" })).total).toBe(10);
     expect((await cargarBitacora(db, gerente, { pagina: 1, desde: "2026-11-11" })).total).toBe(0);
     expect((await cargarBitacora(db, gerente, { pagina: 1, hasta: "2026-11-09" })).total).toBe(0);
+  });
+
+  it("opcionesBitacora lista usuarios y entidades presentes", async () => {
+    const db = await conBitacora(4);
+    const o = await opcionesBitacora(db, contador);
+    expect(o.entidades).toEqual(["cliente", "proyecto"]);
+    expect(o.usuarios).toEqual(expect.arrayContaining([{ id: "u-ger", nombre: "Gina Gerente" }, { id: "sistema", nombre: "sistema" }]));
+    await expect(opcionesBitacora(db, asesorA)).rejects.toBeInstanceOf(SinPermiso);
   });
 
   it("una página fuera de rango o inválida cae en la primera", async () => {

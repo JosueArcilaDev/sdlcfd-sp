@@ -139,6 +139,7 @@ function DetalleLote({ id, onSeparar }: { id: string; onSeparar: () => void }) {
         <div><b>Occidente:</b> {lote.linderos.occidente}</div>
       </div>
       <Link href={`/lotes/${id}/ficha`} className="block rounded-lg border border-black/12 py-2 text-center font-semibold hover:bg-black/3">Ver ficha técnica del lote</Link>
+      {s.puede("lote.editar") && <Link href={`/lotes/${id}/editar`} className="block rounded-lg border border-black/12 py-2 text-center font-semibold hover:bg-black/3">Editar lote</Link>}
 
       {venta && r && (
         <div className="space-y-2 rounded-lg border border-black/8 p-3">
