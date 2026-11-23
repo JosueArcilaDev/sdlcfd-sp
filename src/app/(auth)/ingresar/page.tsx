@@ -52,7 +52,7 @@ export default function Ingresar() {
         </div>
         {MODO_DEMO && (
           <div className="mt-6 border-t border-black/8 pt-5">
-            <p className="rounded-lg bg-amber-50 px-3 py-2 text-center text-xs font-medium text-amber-800">Demostración: los datos se reinician periódicamente</p>
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-center text-xs font-medium text-amber-800">Demostración con datos ficticios</p>
             <p className="mt-4 text-center text-xs font-semibold text-black/55">Ingreso rápido</p>
             <div className="mt-2 grid grid-cols-2 gap-2">
               {INGRESO_RAPIDO.map((u) => (

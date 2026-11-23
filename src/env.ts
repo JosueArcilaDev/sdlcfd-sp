@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const esProduccion = () => process.env.NODE_ENV === "production";
 
-/** En modo demostración (DEMO=1) no hay Neon ni R2: la BD es PGlite en memoria. */
+/** En modo demostración (DEMO=1) no se exige R2 ni DATABASE_URL (sin ella, la BD es PGlite en memoria). */
 function esquema(produccion: boolean, demo = false) {
   const obligatoriaEnProduccion = produccion && !demo ? z.string().min(1) : z.string().min(1).optional();
   return z.object({
