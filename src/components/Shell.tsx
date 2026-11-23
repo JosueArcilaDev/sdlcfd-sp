@@ -28,6 +28,16 @@ const NAV: { href: string; label: string; icon: string; permiso?: Accion }[] = [
   { href: "/config/usuarios", label: "Usuarios", icon: "M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 004.6 15a1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.6a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z", permiso: "usuarios.gestionar" },
 ];
 
+/** Pantallas del Pro (Entregas 2 y 3) que solo existen como vista previa en la demostración. */
+const NAV_PRO: typeof NAV = [
+  { href: "/pro/recordatorios", label: "Recordatorios de cobro", icon: "M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0", permiso: "pago.registrar" },
+  { href: "/pro/conciliacion", label: "Conciliación Davivienda", icon: "M3 10h18M5 10V20M19 10V20M9 10v10M15 10v10M2 20h20M12 3l9 5H3z", permiso: "pago.registrar" },
+  { href: "/pro/tasa-mora", label: "Tasa de mora mensual", icon: "M19 5L5 19M6.5 9a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM17.5 20a2.5 2.5 0 100-5 2.5 2.5 0 000 5z", permiso: "pago.registrar" },
+  { href: "/pro/plano", label: "Editor de plano / DXF", icon: "M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z", permiso: "lote.editar" },
+  { href: "/pro/importar", label: "Importar ventas (Excel)", icon: "M12 3v12M7 10l5 5 5-5M5 21h14", permiso: "config.editar" },
+  { href: "/reportes", label: "Reportes", icon: "M4 19h16M7 16v-5M12 16V8M17 16v-8", permiso: "ventas.ver_todas" },
+];
+
 const ROL_LABEL = { gerencia: "Gerencia", asesor: "Asesor", cartera: "Cartera", contabilidad: "Contabilidad" } as const;
 
 export function Icon({ d, className = "size-5" }: { d: string; className?: string }) {
@@ -44,7 +54,19 @@ export function Shell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [cambiando, startCambio] = useTransition();
-  const active = (href: string) => (href === "/inicio" ? path === "/inicio" : href === "/ventas" ? path === "/ventas" || (/^\/ventas\//.test(path) && path !== "/ventas/nueva") : path.startsWith(href));
+  const active = (href: string) => (href === "/inicio" ? path === "/inicio" : href === "/ventas" ? path === "/ventas" || (/^\/ventas\//.test(path) && path !== "/ventas/nueva") : href === "/reportes" ? path === "/reportes" : path.startsWith(href));
+
+  const item = (n: (typeof NAV)[number]) => (
+    <Link
+      key={n.href}
+      href={n.href}
+      onClick={() => setOpen(false)}
+      className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition ${active(n.href) ? "bg-brand-500 font-semibold text-white" : "text-black/70 hover:bg-brand-50 hover:text-black"}`}
+    >
+      <Icon d={n.icon} />
+      {n.label}
+    </Link>
+  );
 
   const elegirProyecto = (id: string) =>
     startCambio(async () => {
@@ -80,17 +102,13 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="text-xs text-black/50">{s.proyecto.municipio}</div>
         </div>
         <nav className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3">
-          {NAV.filter((n) => !n.permiso || s.puede(n.permiso)).map((n) => (
-            <Link
-              key={n.href}
-              href={n.href}
-              onClick={() => setOpen(false)}
-              className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition ${active(n.href) ? "bg-brand-500 font-semibold text-white" : "text-black/70 hover:bg-brand-50 hover:text-black"}`}
-            >
-              <Icon d={n.icon} />
-              {n.label}
-            </Link>
-          ))}
+          {NAV.filter((n) => !n.permiso || s.puede(n.permiso)).map(item)}
+          {MODO_DEMO && (
+            <>
+              <div className="px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-violet-700/80">Pro (vista previa)</div>
+              {NAV_PRO.filter((n) => !n.permiso || s.puede(n.permiso)).map(item)}
+            </>
+          )}
         </nav>
         <div className="border-t border-black/8 px-5 py-4 text-xs text-black/50">
           <div className="font-semibold text-black/80">{s.usuario.nombre}</div>
