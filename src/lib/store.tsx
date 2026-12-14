@@ -2,9 +2,8 @@
 
 /**
  * Store de la UI: expone la foto `Datos` que arma el servidor (cargarDatos) y envía las mutaciones al servidor
- * con la Server Action `ejecutar`; al terminar refresca la ruta para recibir la foto nueva.
+ * con la Server Action `ejecutar`; la respuesta de la acción ya trae la foto nueva (revalidatePath).
  */
-import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { resumen, type Cuota, type RefinanciacionInput } from "@/lib/finance";
 import { construirPlan } from "@/lib/finance/construir-plan";
@@ -50,16 +49,9 @@ export function StoreProvider({ datos, children }: { datos: Datos; children: Rea
 export function useStore() {
   const datos = useContext(Ctx);
   if (!datos) throw new Error("useStore fuera de StoreProvider");
-  const router = useRouter();
-
-  const dispatch = useCallback(
-    async (a: AccionUI): Promise<ResultadoAccion> => {
-      const r = await ejecutar(a);
-      if (r.ok) router.refresh();
-      return r;
-    },
-    [router],
-  );
+  // `ejecutar` llama a revalidatePath: la misma respuesta de la Server Action ya trae la foto nueva, así que
+  // no hace falta (ni conviene) un router.refresh(), que volvería a armar todo el snapshot en otra petición.
+  const dispatch: (a: AccionUI) => Promise<ResultadoAccion> = ejecutar;
 
   return useMemo(() => {
     const ventaPorLote = new Map(datos.ventas.flatMap((v) => v.loteIds.map((id) => [id, v] as const)));
