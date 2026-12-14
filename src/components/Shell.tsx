@@ -1,7 +1,7 @@
 "use client";
 
 import { createAuthClient } from "better-auth/react";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 import { fecha } from "@/lib/format";
@@ -35,6 +35,19 @@ export function Icon({ d, className = "size-5" }: { d: string; className?: strin
   );
 }
 
+/**
+ * Indicador al instante en el enlace del menú mientras llega la página: el clic se siente de inmediato aunque el
+ * servidor tarde. (No usamos loading.tsx: con streaming la respuesta sale con 200 antes de que una página llame a
+ * notFound(), y las rutas prohibidas deben responder 404.)
+ */
+function Cargando() {
+  const { pending } = useLinkStatus();
+  if (!pending) return null;
+  return (
+    <span role="status" aria-label="Cargando" className="ml-auto size-3.5 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent" />
+  );
+}
+
 export function Shell({ children }: { children: ReactNode }) {
   const s = useStore();
   const path = usePathname();
@@ -45,8 +58,8 @@ export function Shell({ children }: { children: ReactNode }) {
 
   const elegirProyecto = (id: string) =>
     startCambio(async () => {
-      const r = await cambiarProyecto(id);
-      if (r.ok) router.refresh();
+      // cambiarProyecto revalida el layout: la respuesta ya trae los datos del proyecto nuevo.
+      await cambiarProyecto(id);
     });
 
   const salir = async () => {
@@ -86,6 +99,7 @@ export function Shell({ children }: { children: ReactNode }) {
             >
               <Icon d={n.icon} />
               {n.label}
+              <Cargando />
             </Link>
           ))}
         </nav>
