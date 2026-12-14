@@ -266,6 +266,19 @@ cuotas, pagos (solo lectura más registrar pago) y reportes. Sirve para integrac
 - Textos de autorización de datos (Ley 1581) para clientes nuevos y existentes.
 - Dominio.
 
+### 11.1 Decisiones con la PO — 2026-12-14
+
+- Gemma aprobó el sistema ("muy completo"). Siguen **ajustes pequeños** que la PO irá indicando; **después** el
+  sistema se convierte en **PWA**.
+- **PWA — dispositivos:** todos (celulares, tablets/iPad y computadores). El diseño tiene que ser adaptable en todas
+  las pantallas.
+- **PWA — conexión:** siempre con internet. **No** se requiere modo sin conexión: el service worker solo cachea los
+  recursos estáticos para la instalación y la carga rápida, nunca los datos (evita mostrar saldos o disponibilidad
+  desactualizados).
+- **PWA — notificaciones push:** sí. En iPhone/iPad solo funcionan con la app instalada en la pantalla de inicio
+  (iOS 16.4 o superior); hay que guiar al usuario para instalarla. Qué eventos notifican y a qué rol: por definir.
+- **Cuentas de producción** (Vercel, Neon, Cloudflare, dominio) a nombre de quién: por confirmar.
+
 ## 12. Lo que queda a criterio del desarrollador
 
 Estructura interna de carpetas y nombres; diseño visual de las pantallas nuevas (editor de plano, conciliación,
