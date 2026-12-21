@@ -3,11 +3,11 @@ import { SinPermiso } from "./errores";
 
 export type Accion =
   | "config.editar" | "usuarios.gestionar" | "lote.editar" | "proyecto.crear" | "cliente.crear"
-  | "separar" | "vender" | "pago.registrar" | "pago.reversar" | "refinanciar" | "bitacora.ver" | "ventas.ver_todas";
+  | "separar" | "vender" | "pago.registrar" | "pago.reversar" | "refinanciar" | "bitacora.ver" | "ventas.ver_todas" | "promesa.firmada";
 
 const MATRIZ: Record<Exclude<Rol, "gerencia">, readonly Accion[]> = {
   asesor: ["cliente.crear", "separar", "vender"],
-  cartera: ["cliente.crear", "pago.registrar", "ventas.ver_todas"],
+  cartera: ["cliente.crear", "pago.registrar", "ventas.ver_todas", "promesa.firmada"],
   contabilidad: ["ventas.ver_todas", "bitacora.ver"],
 };
 

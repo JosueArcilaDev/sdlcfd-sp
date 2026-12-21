@@ -7,6 +7,7 @@
  * `--modo=produccion` llega en la Task 15.
  */
 import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { Pool, neonConfig } from "@neondatabase/serverless";
 import { drizzle as drizzleNeon } from "drizzle-orm/neon-serverless";
 import { drizzle as drizzlePglite } from "drizzle-orm/pglite";
@@ -22,7 +23,7 @@ import { crearUsuario } from "../modules/usuarios";
 import { crearVenta } from "../modules/ventas";
 import { configDb } from "./driver";
 import * as schema from "./schema";
-import { consecutivo, empresa, lote, proyecto } from "./schema";
+import { consecutivo, empresa, lote, proyecto, venta } from "./schema";
 import type { Db } from "./schema";
 
 export const CLAVE_DEMO = "demo12345";
@@ -97,6 +98,8 @@ async function sembrarDemo(db: Db): Promise<void> {
       plazo: v.plazo, cuotaFija: v.modelo === "credito" ? v.cuotaFija : undefined, fechaDesembolso: v.fechaDesembolso,
       gastosAdmin: v.gastosAdmin, medio: v.pagos[0]?.medio ?? "efectivo", hoy: v.fecha, claveIdempotencia: randomUUID(),
     });
+    // Como la migración: las promesas sembradas quedan firmadas en la fecha de la venta.
+    await db.update(venta).set({ promesaFirmadaEl: v.fecha }).where(eq(venta.id, ventaId));
     ventas++;
     // Gastos administrativos e Inicial 1 ya los registró crearVenta al firmar.
     const posteriores = v.pagos.filter((x) => x.tipo !== "gastos_admin").slice(1);

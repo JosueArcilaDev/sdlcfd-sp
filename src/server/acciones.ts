@@ -13,7 +13,7 @@ import { generarPdf } from "@/modules/documentos";
 import { asignarManzana, crearEtapa, eliminarEtapa, moverEtapa, renombrarEtapa } from "@/modules/etapas";
 import { ErrorNegocio, type Actor } from "@/modules/comun";
 import { registrarAbonoExtra, registrarPago, reversarPago } from "@/modules/pagos";
-import { crearVenta, refinanciarVenta } from "@/modules/ventas";
+import { crearVenta, marcarPromesaFirmada, refinanciarVenta } from "@/modules/ventas";
 import { depsPdf } from "./pdf";
 import { actorActual, proyectoActual } from "./sesion";
 
@@ -76,6 +76,9 @@ async function aplicar(actor: Actor, proyectoId: string, hoy: string, a: AccionU
       jar.delete("etapa");
       return p.id;
     }
+    case "marcarPromesaFirmada":
+      await marcarPromesaFirmada(db, actor, { ventaId: a.ventaId, firmada: a.firmada, fecha: a.fecha, hoy });
+      return undefined;
     case "cambiarEtapa":
       (await cookies()).set("etapa", String(a.etapaId ?? "").slice(0, 64), { httpOnly: true, sameSite: "lax", path: "/", maxAge: UN_ANIO });
       return undefined;

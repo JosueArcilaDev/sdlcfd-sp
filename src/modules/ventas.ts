@@ -203,3 +203,27 @@ export async function refinanciarVenta(
     };
   });
 }
+
+const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Marca la promesa como firmada (con su fecha) o la deja sin firmar. Gerencia y cartera. */
+export async function marcarPromesaFirmada(
+  db: Db,
+  actor: Actor,
+  input: { ventaId: string; firmada: boolean; fecha?: string; hoy: string },
+): Promise<void> {
+  exigir(actor, "promesa.firmada");
+  const { ventaId, firmada, fecha, hoy } = input;
+  if (firmada && (!fecha || !FECHA.test(fecha))) throw new ErrorNegocio("La fecha de firma es obligatoria");
+  await conAuditoria(db, actor, { accion: "marcarPromesaFirmada", entidad: "venta" }, async (tx) => {
+    const ok = /^[0-9a-f-]{36}$/i.test(ventaId);
+    const [v] = ok ? await tx.select().from(venta).where(eq(venta.id, ventaId)) : [];
+    if (!v) throw new NoEncontrado("Venta no encontrada");
+    if (v.estado === "anulada") throw new ErrorNegocio("La venta está anulada");
+    const nueva = firmada ? fecha! : null;
+    if (nueva && nueva < v.fecha) throw new ErrorNegocio("La fecha de firma no puede ser anterior a la venta");
+    if (nueva && nueva > hoy) throw new ErrorNegocio("La fecha de firma no puede ser futura");
+    await tx.update(venta).set({ promesaFirmadaEl: nueva }).where(eq(venta.id, v.id));
+    return { resultado: undefined, entidadId: v.id, antes: { promesaFirmadaEl: v.promesaFirmadaEl }, despues: { promesaFirmadaEl: nueva } };
+  });
+}

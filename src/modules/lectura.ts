@@ -62,6 +62,10 @@ async function construirVentas(db: Db, filas: VentaRow[]): Promise<Venta[]> {
       }
       return evento;
     });
+    if (v.promesaFirmadaEl) {
+      eventos.push({ fecha: v.promesaFirmadaEl, tipo: "promesa_firmada", descripcion: "Promesa firmada" });
+      eventos.sort((x, y) => x.fecha.localeCompare(y.fecha));
+    }
 
     const pagosUi: Pago[] = (pagosPorVenta.get(v.id) ?? []).map((p) => {
       const suma = (...conceptos: string[]) =>
@@ -89,6 +93,7 @@ async function construirVentas(db: Db, filas: VentaRow[]): Promise<Venta[]> {
       clienteId: v.clienteId,
       loteIds: codigosPorVenta.get(v.id) ?? [],
       fecha: v.fecha,
+      promesaFirmadaEl: v.promesaFirmadaEl,
       precio: v.precio,
       descuento: v.descuento,
       modelo: v.modelo,

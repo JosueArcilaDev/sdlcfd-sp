@@ -178,6 +178,7 @@ function crearVenta(s: Semilla, i: number): Venta {
     clienteId: s.cliente,
     loteIds: s.lotes,
     fecha: s.fecha,
+    promesaFirmadaEl: s.fecha,
     precio,
     descuento: 0,
     modelo: s.modelo,

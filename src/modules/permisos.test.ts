@@ -13,6 +13,10 @@ describe("permisos", () => {
     ["asesor", "ventas.ver_todas", false],
     ["asesor", "separar", true],
     ["cartera", "cliente.crear", true],
+    ["gerencia", "promesa.firmada", true],
+    ["cartera", "promesa.firmada", true],
+    ["asesor", "promesa.firmada", false],
+    ["contabilidad", "promesa.firmada", false],
   ] as const)("%s %s → %s", (rol, acc, ok) => expect(puede(rol, acc)).toBe(ok));
 
   it("exigir lanza SinPermiso", () => {
