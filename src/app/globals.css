@@ -44,7 +44,8 @@ body {
 .plano .lote[data-estado="vendido"] { fill: var(--color-vendido); }
 .plano .lote[data-estado="bloqueado"] { fill: var(--color-bloqueado); }
 .plano .lote[data-oculto="1"] { opacity: .15; }
-.plano .lote[data-sel="1"] { stroke: var(--color-brand-500); stroke-width: 4; }
+.plano .lote[data-sel="1"] { fill: var(--color-ink); stroke: var(--color-ink); stroke-width: 4; }
+.plano .lote[data-fuera="1"], .plano text[data-fuera="1"] { visibility: hidden; pointer-events: none; }
 
 /* ---- documentos imprimibles (promesa, recibo, ficha, tabla) ---- */
 .doc { background: #fff; color: #000; font-family: "Calibri", "Carlito", Arial, sans-serif; }

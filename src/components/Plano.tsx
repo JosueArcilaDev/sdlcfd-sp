@@ -1,7 +1,40 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { centroDentro, encuadre, type Caja } from "@/lib/plano";
 import type { EstadoLote } from "@/lib/types";
+
+/** Caja del elemento en coordenadas del <svg> raíz (respeta las transformaciones de grupos del CAD). */
+function cajaEnSvg(el: SVGGraphicsElement, svg: SVGSVGElement): Caja {
+  const b = el.getBBox();
+  const m = svg.getScreenCTM()?.inverse().multiply(el.getScreenCTM() ?? new DOMMatrix());
+  if (!m) return { x: b.x, y: b.y, width: b.width, height: b.height };
+  const pts = [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]].map(([x, y]) => new DOMPoint(x, y).matrixTransform(m));
+  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+  return { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
+}
+
+/** Oculta los lotes fuera de la etapa (y sus números) y encuadra el plano en los lotes de la etapa. */
+function aplicarEtapa(root: HTMLElement, lotes: SVGGraphicsElement[], enEtapa?: (id: string) => boolean) {
+  const svg = root.querySelector("svg");
+  if (!svg) return;
+  if (svg.dataset.vbOriginal === undefined) svg.dataset.vbOriginal = svg.getAttribute("viewBox") ?? "";
+  const fuera = enEtapa ? lotes.filter((el) => !enEtapa(el.id)) : [];
+  lotes.forEach((el) => (el.dataset.fuera = fuera.includes(el) ? "1" : "0"));
+  const textos = Array.from(svg.querySelectorAll<SVGTextElement>("text"));
+  if (!fuera.length) {
+    textos.forEach((t) => (t.dataset.fuera = "0"));
+    const vb = svg.dataset.vbOriginal;
+    if (vb) svg.setAttribute("viewBox", vb);
+    else svg.removeAttribute("viewBox");
+    return;
+  }
+  const cajasFuera = fuera.map((el) => cajaEnSvg(el, svg));
+  const dentro = lotes.filter((el) => !fuera.includes(el)).map((el) => cajaEnSvg(el, svg));
+  textos.forEach((t) => (t.dataset.fuera = centroDentro(cajaEnSvg(t, svg), cajasFuera) ? "1" : "0"));
+  const vb = encuadre(dentro, 20);
+  if (vb) svg.setAttribute("viewBox", `${vb.x} ${vb.y} ${vb.width} ${vb.height}`);
+}
 
 /**
  * Pinta cualquier SVG de plano: busca cada figura cuyo id sea un código de lote
@@ -12,6 +45,7 @@ export function Plano({
   estadoDe,
   seleccionado,
   visible,
+  enEtapa,
   onSelect,
   onHover,
 }: {
@@ -19,6 +53,8 @@ export function Plano({
   estadoDe: (id: string) => EstadoLote | undefined;
   seleccionado?: string | null;
   visible?: (id: string) => boolean;
+  /** Lotes de la etapa elegida; los demás se ocultan y el plano se encuadra en estos. */
+  enEtapa?: (id: string) => boolean;
   onSelect: (id: string) => void;
   onHover?: (id: string | null) => void;
 }) {
@@ -27,15 +63,18 @@ export function Plano({
   useEffect(() => {
     const root = ref.current;
     if (!root) return;
-    root.querySelectorAll<SVGElement>("[id]").forEach((el) => {
+    const lotes: SVGGraphicsElement[] = [];
+    root.querySelectorAll<SVGGraphicsElement>("[id]").forEach((el) => {
       const estado = estadoDe(el.id);
       if (!estado) return;
+      lotes.push(el);
       el.classList.add("lote");
       el.dataset.estado = estado;
       el.dataset.sel = el.id === seleccionado ? "1" : "0";
       el.dataset.oculto = visible && !visible(el.id) ? "1" : "0";
     });
-  }, [svg, estadoDe, seleccionado, visible]);
+    aplicarEtapa(root, lotes, enEtapa);
+  }, [svg, estadoDe, seleccionado, visible, enEtapa]);
 
   const loteDe = (t: EventTarget | null) => {
     const el = (t as Element | null)?.closest?.("[id]");
