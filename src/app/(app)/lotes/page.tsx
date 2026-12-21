@@ -33,7 +33,7 @@ export default function Lotes() {
           <table className="num w-full min-w-[760px] text-sm">
             <thead className="text-left text-xs text-black/50">
               <tr className="border-b border-black/8">
-                <th className="py-2">Lote</th><th>Manzana</th><th className="text-right">Área</th><th className="text-right">Medidas</th><th>Tipo</th><th className="pl-4">Matrícula</th><th className="text-right">Valor</th><th className="pl-4">Estado</th><th>Comprador</th><th />
+                <th className="py-2">Lote</th><th>Manzana</th><th>Etapa</th><th className="text-right">Área</th><th className="text-right">Medidas</th><th>Tipo</th><th className="pl-4">Matrícula</th><th className="text-right">Valor</th><th className="pl-4">Estado</th><th>Comprador</th><th />
               </tr>
             </thead>
             <tbody>
@@ -45,6 +45,7 @@ export default function Lotes() {
                   <tr key={l.id} className="border-b border-black/5 hover:bg-brand-50/50">
                     <td className="py-2.5"><Link href={`/mapa?lote=${l.id}`} className="font-semibold text-brand-700 hover:underline">{l.id}</Link></td>
                     <td>{l.manzana}</td>
+                    <td className="text-black/60">{s.etapas.find((e) => e.id === l.etapaId)?.nombre ?? "—"}</td>
                     <td className="text-right">{num(l.area)} m²</td>
                     <td className="text-right">{l.frente} × {l.fondo} m</td>
                     <td>{l.esquinero ? "Esquinero" : "Medianero"}</td>

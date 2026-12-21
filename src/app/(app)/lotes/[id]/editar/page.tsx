@@ -23,7 +23,7 @@ export default async function EditarLotePage({ params }: { params: Promise<{ id:
         codigo={l.codigo}
         inicial={{
           precio: l.precio, area: l.area, frente: l.frente, fondo: l.fondo, esquinero: l.esquinero, linderos: l.linderos,
-          matricula: l.matricula, nomenclatura: l.nomenclatura, bloqueado: l.bloqueado,
+          matricula: l.matricula, nomenclatura: l.nomenclatura, bloqueado: l.bloqueado, etapaId: l.etapaId,
         }}
       />
     </>
