@@ -8,6 +8,11 @@ import { proyecto } from "@/db/schema";
 import { hoyBogota } from "@/lib/fecha";
 import type { AccionUI, ResultadoAccion } from "@/lib/store";
 import { crearCliente, crearProyecto, editarEmpresa, editarLote, editarProyecto, liberarSeparacion, reemplazarPlano, separarLote } from "@/modules/catalogo";
+<<<<<<< HEAD
+=======
+import { generarPdf } from "@/modules/documentos";
+import { asignarManzana, crearEtapa, eliminarEtapa, moverEtapa, renombrarEtapa } from "@/modules/etapas";
+>>>>>>> 7319a39 (feat(etapas): etapa elegida en cookie, datos de etapas y acciones de la UI)
 import { ErrorNegocio, type Actor } from "@/modules/comun";
 import { registrarAbonoExtra, registrarPago, reversarPago } from "@/modules/pagos";
 import { crearVenta, refinanciarVenta } from "@/modules/ventas";
@@ -54,9 +59,27 @@ async function aplicar(actor: Actor, proyectoId: string, hoy: string, a: AccionU
       const id = /^[0-9a-f-]{36}$/i.test(a.proyectoId) ? a.proyectoId : "";
       const [p] = id ? await db.select({ id: proyecto.id }).from(proyecto).where(and(eq(proyecto.id, id), eq(proyecto.activo, true))) : [];
       if (!p) throw new ErrorNegocio("Proyecto no encontrado");
-      (await cookies()).set("proyecto", p.id, { httpOnly: true, sameSite: "lax", path: "/", maxAge: UN_ANIO });
+      const jar = await cookies();
+      jar.set("proyecto", p.id, { httpOnly: true, sameSite: "lax", path: "/", maxAge: UN_ANIO });
+      jar.delete("etapa");
       return p.id;
     }
+    case "cambiarEtapa":
+      (await cookies()).set("etapa", String(a.etapaId ?? "").slice(0, 64), { httpOnly: true, sameSite: "lax", path: "/", maxAge: UN_ANIO });
+      return undefined;
+    case "crearEtapa":
+      return (await crearEtapa(db, actor, proyectoId, a.nombre)).id;
+    case "renombrarEtapa":
+      await renombrarEtapa(db, actor, proyectoId, a.etapaId, a.nombre);
+      return undefined;
+    case "moverEtapa":
+      await moverEtapa(db, actor, proyectoId, a.etapaId, a.direccion);
+      return undefined;
+    case "eliminarEtapa":
+      await eliminarEtapa(db, actor, proyectoId, a.etapaId);
+      return undefined;
+    case "asignarManzana":
+      return String((await asignarManzana(db, actor, proyectoId, a.manzana, a.etapaId)).lotes);
   }
 }
 

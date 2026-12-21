@@ -23,6 +23,8 @@ export interface Lote {
   matricula: string;
   nomenclatura: string;
   bloqueado?: boolean;
+  /** Etapa de venta; null = sin etapa. */
+  etapaId: string | null;
   /** Calculado en el servidor (cargarDatos) para todos los lotes, sin importar la visibilidad de ventas. */
   estado?: EstadoLote;
 }
@@ -154,6 +156,8 @@ export interface Urbanismo {
   calzada: number;
 }
 
+export type Etapa = { id: string; nombre: string; orden: number; lotes: number };
+
 export type Usuario = { id: string; nombre: string; rol: Rol };
 
 /** Foto de lectura del proyecto para la UI, ya filtrada según el rol del usuario. */
@@ -166,6 +170,9 @@ export type Datos = {
   condiciones: Condiciones;
   urbanismo: Urbanismo;
   planoSvg: string;
+  etapas: Etapa[];
+  /** Etapa elegida en el menú (ver lib/etapas): "" = todas, "sin" = sin etapa, o el id. */
+  etapaSeleccionada: string;
   lotes: Lote[];
   clientes: Cliente[];
   ventas: Venta[];

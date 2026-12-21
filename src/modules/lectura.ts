@@ -1,11 +1,12 @@
 /** Snapshot de lectura para la UI: arma `Datos` (forma del store del prototipo) desde la BD, filtrado por rol. */
 import { and, asc, count, desc, eq, gte, inArray, lt, or } from "drizzle-orm";
-import { aplicacion, bitacora, cliente, documento, empresa, lote, pago, proyecto, separacion, user, venta, ventaLote } from "../db/schema";
+import { aplicacion, bitacora, cliente, documento, empresa, etapa, lote, pago, proyecto, separacion, user, venta, ventaLote } from "../db/schema";
 import type { Db } from "../db/schema";
 import type { Cuota } from "../lib/finance";
 import { armarCuotas } from "../lib/finance/aplicaciones";
 import { hoyBogota } from "../lib/fecha";
-import type { Cliente, Datos, EstadoLote, EventoVenta, Lote, Pago, Separacion, Venta } from "../lib/types";
+import { SIN_ETAPA, TODAS } from "../lib/etapas";
+import type { Cliente, Datos, Etapa, EstadoLote, EventoVenta, Lote, Pago, Separacion, Venta } from "../lib/types";
 import { ErrorNegocio, NoEncontrado, type Actor } from "./comun";
 import { planesDeVentas } from "./plan";
 import { exigir, puede } from "./permisos";
@@ -121,12 +122,12 @@ export async function cargarVenta(db: Db, actor: Actor, ventaId: string): Promis
  * los clientes de ellas, de sus separaciones o creados por él. Los lotes llevan `estado` calculado en el
  * servidor sobre todas las ventas y separaciones, de modo que el mapa es correcto para el asesor.
  */
-export async function cargarDatos(db: Db, actor: Actor, proyectoId: string, hoy: string): Promise<Datos> {
+export async function cargarDatos(db: Db, actor: Actor, proyectoId: string, hoy: string, etapaPedida: string = TODAS): Promise<Datos> {
   const [p] = await db.select().from(proyecto).where(eq(proyecto.id, proyectoId));
   if (!p) throw new NoEncontrado("Proyecto no encontrado");
   const todo = puede(actor.rol, "ventas.ver_todas");
 
-  const [emp, proyectos, lotes, ventasTodas, vendidos, seps] = await Promise.all([
+  const [emp, proyectos, lotes, ventasTodas, vendidos, seps, etapasFilas] = await Promise.all([
     db.select().from(empresa).limit(1),
     db.select({ id: proyecto.id, nombre: proyecto.nombre }).from(proyecto).where(eq(proyecto.activo, true)).orderBy(asc(proyecto.nombre)),
     db.select().from(lote).where(eq(lote.proyectoId, proyectoId)).orderBy(asc(lote.manzana), asc(lote.numero)),
@@ -135,6 +136,7 @@ export async function cargarDatos(db: Db, actor: Actor, proyectoId: string, hoy:
       .where(and(eq(venta.proyectoId, proyectoId), eq(ventaLote.activa, true))),
     db.select({ s: separacion, codigo: lote.codigo }).from(separacion).innerJoin(lote, eq(lote.id, separacion.loteId))
       .where(and(eq(lote.proyectoId, proyectoId), eq(separacion.estado, "activa"))).orderBy(asc(separacion.creadoAt)),
+    db.select({ id: etapa.id, nombre: etapa.nombre, orden: etapa.orden }).from(etapa).where(eq(etapa.proyectoId, proyectoId)).orderBy(asc(etapa.orden)),
   ]);
   const e = emp[0];
   if (!e) throw new ErrorNegocio("Empresa no configurada");
@@ -146,8 +148,14 @@ export async function cargarDatos(db: Db, actor: Actor, proyectoId: string, hoy:
     return {
       id: l.codigo, manzana: l.manzana, numero: l.numero, area: l.area, frente: l.frente, fondo: l.fondo, esquinero: l.esquinero,
       precio: l.precio, linderos: l.linderos, matricula: l.matricula, nomenclatura: l.nomenclatura, bloqueado: l.bloqueado, estado,
+      etapaId: l.etapaId,
     };
   });
+  const etapas: Etapa[] = etapasFilas.map((x) => ({ ...x, lotes: lotes.filter((l) => l.etapaId === x.id).length }));
+  const etapaSeleccionada =
+    etapas.some((x) => x.id === etapaPedida) ? etapaPedida
+    : etapaPedida === SIN_ETAPA && lotes.some((l) => l.etapaId === null) ? SIN_ETAPA
+    : TODAS;
 
   const ventasVisibles = ventasTodas.filter((v) => v.estado !== "anulada" && (todo || v.asesorId === actor.usuarioId));
   const ventas = await construirVentas(db, ventasVisibles);
@@ -192,6 +200,8 @@ export async function cargarDatos(db: Db, actor: Actor, proyectoId: string, hoy:
     condiciones: p.condiciones,
     urbanismo: p.urbanismo,
     planoSvg: p.planoSvg ?? "",
+    etapas,
+    etapaSeleccionada,
     lotes: lotesUi,
     clientes,
     ventas,

@@ -7,6 +7,7 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { resumen, type Cuota, type RefinanciacionInput } from "@/lib/finance";
 import { construirPlan } from "@/lib/finance/construir-plan";
+import { loteEnEtapa } from "@/lib/etapas";
 import type { Cliente, Datos, EstadoLote, Lote, MedioPago, NuevaVentaInput, Venta } from "@/lib/types";
 import type { CambiosLote, EmpresaInput, ProyectoInput } from "@/modules/catalogo";
 import { puede as puedeRol, type Accion } from "@/modules/permisos";
@@ -32,7 +33,13 @@ export type AccionUI =
   | { type: "editarEmpresa"; empresa: EmpresaInput }
   | { type: "editarProyecto"; proyecto: ProyectoInput }
   | { type: "crearProyecto"; proyecto: ProyectoInput; planoSvg: string }
-  | { type: "editarLote"; loteId: string; cambios: CambiosLote };
+  | { type: "editarLote"; loteId: string; cambios: CambiosLote }
+  | { type: "cambiarEtapa"; etapaId: string }
+  | { type: "crearEtapa"; nombre: string }
+  | { type: "renombrarEtapa"; etapaId: string; nombre: string }
+  | { type: "moverEtapa"; etapaId: string; direccion: "subir" | "bajar" }
+  | { type: "eliminarEtapa"; etapaId: string }
+  | { type: "asignarManzana"; manzana: string; etapaId: string | null };
 
 export type ResultadoAccion = { ok: true; id?: string } | { ok: false; error: string };
 
@@ -65,7 +72,9 @@ export function useStore() {
     const lote = (id: string) => lotes.get(id)!;
     const resumenVenta = (v: Venta) => resumen(cuotasDe(v), datos.hoy, datos.condiciones.tasaMoraMensual);
     const puede = (accion: Accion) => puedeRol(datos.usuario.rol, accion);
-    return { ...datos, dispatch, estadoLote, cliente, lote, ventaPorLote, sepPorLote, resumenVenta, puede };
+    const enEtapa = (l: Lote) => loteEnEtapa(l, datos.etapaSeleccionada);
+    const lotesEtapa = datos.lotes.filter(enEtapa);
+    return { ...datos, dispatch, estadoLote, cliente, lote, ventaPorLote, sepPorLote, resumenVenta, puede, enEtapa, lotesEtapa };
   }, [datos, dispatch]);
 }
 

@@ -50,6 +50,7 @@ export const lotes: Lote[] = figuras.map((f) => {
     matricula: `384-${135_200 + MANZANAS.indexOf(m) * 100 + f.numero}`,
     nomenclatura: `Mz ${f.manzana} Lt ${f.numero}`,
     bloqueado: ["O-30", "P-13"].includes(f.id),
+    etapaId: null,
   };
 });
 
