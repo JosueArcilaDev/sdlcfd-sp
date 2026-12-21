@@ -56,6 +56,7 @@ export function ventaPrueba(o: OpcionesVenta): Venta {
     clienteId: o.clienteId ?? "c1",
     loteIds: o.loteIds ?? ["R-16"],
     fecha,
+    promesaFirmadaEl: fecha,
     precio,
     descuento: 0,
     modelo: "credito",

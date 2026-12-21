@@ -10,7 +10,7 @@ const MORA = 0.02;
 const lote = (id: string, precio: number, estado: Lote["estado"]): Lote => {
   const [manzana, n] = id.split("-");
   return {
-    id, manzana, numero: Number(n), area: 84, frente: 6, fondo: 14, esquinero: false, precio, estado,
+    id, manzana, numero: Number(n), area: 84, frente: 6, fondo: 14, esquinero: false, precio, estado, etapaId: null,
     linderos: { norte: "", sur: "", oriente: "", occidente: "" }, matricula: "", nomenclatura: "",
   };
 };
