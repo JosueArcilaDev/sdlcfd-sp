@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { cliente, empresa, lote, proyecto, separacion, ventaLote } from "../db/schema";
+import { cliente, empresa, etapa, lote, proyecto, separacion, ventaLote } from "../db/schema";
 import type { Db } from "../db/schema";
 import { addDays } from "../lib/finance";
 import type { Cliente, Lote } from "../lib/types";
@@ -46,9 +46,10 @@ const CambiosLoteSchema = z
   .object({
     precio: z.number().int().min(0), area: num.min(0), frente: num.min(0), fondo: num.min(0), esquinero: z.boolean(),
     linderos: LinderosSchema, matricula: z.string(), nomenclatura: z.string(), bloqueado: z.boolean(),
+    etapaId: z.string().nullable(),
   })
   .partial();
-export type CambiosLote = Partial<Pick<Lote, "precio" | "area" | "frente" | "fondo" | "esquinero" | "linderos" | "matricula" | "nomenclatura" | "bloqueado">>;
+export type CambiosLote = Partial<Pick<Lote, "precio" | "area" | "frente" | "fondo" | "esquinero" | "linderos" | "matricula" | "nomenclatura" | "bloqueado">> & { etapaId?: string | null };
 
 const ClienteSchema = z.object({
   nombre: texto, genero: z.enum(["F", "M"]), documento: texto, expedida: texto, estadoCivil: texto,
@@ -146,6 +147,11 @@ export async function editarLote(db: Db, actor: Actor, proyectoId: string, codig
   await conAuditoria(db, actor, { accion: "editarLote", entidad: "lote" }, async (tx) => {
     const [antes] = await tx.select().from(lote).where(and(eq(lote.proyectoId, proyectoId), eq(lote.codigo, codigo)));
     if (!antes) throw new NoEncontrado(`Lote ${codigo} no encontrado`);
+    if (typeof datos.etapaId === "string") {
+      const ok = /^[0-9a-f-]{36}$/i.test(datos.etapaId);
+      const [e] = ok ? await tx.select({ id: etapa.id }).from(etapa).where(and(eq(etapa.id, datos.etapaId), eq(etapa.proyectoId, proyectoId))) : [];
+      if (!e) throw new NoEncontrado("Etapa no encontrada");
+    }
     if (Object.keys(datos).length) await tx.update(lote).set(datos).where(eq(lote.id, antes.id));
     const claves = Object.keys(datos) as (keyof typeof datos)[];
     const previo = Object.fromEntries(claves.map((k) => [k, antes[k]]));

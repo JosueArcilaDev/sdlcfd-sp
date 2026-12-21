@@ -5,6 +5,7 @@ import { crearDbPrueba } from "../db/test";
 import { gerente, proyectoMin } from "../db/fixtures";
 import { ErrorNegocio, NoEncontrado, SinPermiso, type Actor } from "./comun";
 import { crearCliente, crearProyecto, editarEmpresa, editarLote, editarProyecto, liberarSeparacion, reemplazarPlano, separarLote } from "./catalogo";
+import { crearEtapa } from "./etapas";
 
 const asesor: Actor = { usuarioId: "asesor-a", rol: "asesor" };
 const svg = (ids: string[]) => `<svg>${ids.map((i) => `<path id="${i}" d="M0 0"/>`).join("")}</svg>`;
@@ -51,6 +52,26 @@ describe("catálogo", () => {
     const [b] = await db.select().from(bitacora).where(eq(bitacora.accion, "editarLote"));
     expect((b.antes as { precio: number }).precio).toBe(0);
     expect((b.despues as { precio: number }).precio).toBe(42_000_000);
+  });
+
+  it("editarLote cambia la etapa y la audita", async () => {
+    const { db, id } = await conProyecto();
+    const { id: e1 } = await crearEtapa(db, gerente, id, "Etapa 1");
+    await editarLote(db, gerente, id, "G-01", { etapaId: e1 });
+    const [l] = await db.select().from(lote).where(eq(lote.codigo, "G-01"));
+    expect(l.etapaId).toBe(e1);
+    const [b] = await db.select().from(bitacora).where(eq(bitacora.accion, "editarLote"));
+    expect(b.antes).toEqual({ etapaId: null });
+    expect(b.despues).toEqual({ etapaId: e1 });
+  });
+
+  it("editarLote con una etapa de otro proyecto → 'Etapa no encontrada'", async () => {
+    const { db, id } = await conProyecto();
+    const { id: otro } = await crearProyecto(db, gerente, { ...proyectoMin, nombre: "Otro", planoSvg: svg(["A-01"]) } as never);
+    const { id: ajena } = await crearEtapa(db, gerente, otro, "Etapa 1");
+    const err = await editarLote(db, gerente, id, "G-01", { etapaId: ajena }).catch((e) => e);
+    expect(err).toBeInstanceOf(NoEncontrado);
+    expect(err.message).toBe("Etapa no encontrada");
   });
 
   it("cliente duplicado falla con mensaje exacto", async () => {

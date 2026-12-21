@@ -77,11 +77,25 @@ export const proyecto = pgTable("proyecto", {
   creadoAt: creadoAt(),
 });
 
+export const etapa = pgTable(
+  "etapa",
+  {
+    id: id(),
+    proyectoId: uuid().notNull().references(() => proyecto.id),
+    nombre: text().notNull(),
+    orden: integer().notNull(),
+    creadoAt: creadoAt(),
+  },
+  (t) => [unique("etapa_proyecto_nombre_uq").on(t.proyectoId, t.nombre)],
+);
+
 export const lote = pgTable(
   "lote",
   {
     id: id(),
     proyectoId: uuid().notNull().references(() => proyecto.id),
+    /** Nulo = sin etapa. */
+    etapaId: uuid().references(() => etapa.id),
     codigo: text().notNull(),
     manzana: text().notNull(),
     numero: integer().notNull(),
