@@ -74,6 +74,13 @@ export default function Dashboard() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Card title="Clientes en mora" className="lg:col-span-1">
+          {d.mora.length > 0 && (
+            <div role="status" aria-label="Promesas de clientes en mora" className="mb-2 flex gap-3 rounded-lg bg-black/3 px-3 py-2 text-xs">
+              <span><b className="num text-emerald-700">{d.mora.filter(({ v }) => v.promesaFirmadaEl).length}</b> con promesa firmada</span>
+              <span>·</span>
+              <span><b className="num text-red-700">{d.mora.filter(({ v }) => !v.promesaFirmadaEl).length}</b> sin firmar</span>
+            </div>
+          )}
           <ul className="divide-y divide-black/5">
             {d.mora.map(({ v, r }) => (
               <li key={v.id}>
@@ -82,7 +89,10 @@ export default function Dashboard() {
                     <div className="text-sm font-medium">{s.cliente(v.clienteId)?.nombre}</div>
                     <div className="text-xs text-black/50">{describeLotes(v.loteIds)} · {r.cuotasVencidas} {r.cuotasVencidas === 1 ? "cuota" : "cuotas"} · <span className="num">{cop(r.totalParaPonerseAlDia)}</span></div>
                   </div>
-                  <BadgeCartera diasMora={r.diasMora} />
+                  <div className="flex flex-col items-end gap-1">
+                    <BadgeCartera diasMora={r.diasMora} />
+                    {v.promesaFirmadaEl ? <span className="text-[11px] font-semibold text-emerald-700">Firmada</span> : <span className="text-[11px] font-semibold text-red-700">Sin firmar</span>}
+                  </div>
                 </Link>
               </li>
             ))}

@@ -6,7 +6,7 @@ import { MODELO_LABEL, cop, fecha, millones } from "@/lib/format";
 import { describeLotes, useStore } from "@/lib/store";
 import { BadgeCartera, Card, PageHeader, Stat, inputCls } from "@/components/ui";
 
-type Filtro = "todas" | "al_dia" | "mora" | "pagadas";
+type Filtro = "todas" | "al_dia" | "mora" | "pagadas" | "sin_firmar";
 
 export default function Ventas() {
   const s = useStore();
@@ -27,6 +27,7 @@ export default function Ventas() {
     if (filtro === "mora") return r.cuotasVencidas > 0;
     if (filtro === "al_dia") return r.cuotasVencidas === 0 && r.saldoCapital > 0;
     if (filtro === "pagadas") return r.saldoCapital === 0;
+    if (filtro === "sin_firmar") return !v.promesaFirmadaEl;
     return true;
   });
 
@@ -48,9 +49,9 @@ export default function Ventas() {
         <div className="mb-4 flex flex-wrap gap-3">
           <input className={`${inputCls} max-w-xs`} placeholder="Buscar cliente, cédula, lote o código…" value={q} onChange={(e) => setQ(e.target.value)} />
           <div className="flex rounded-lg bg-black/5 p-1 text-sm">
-            {(["todas", "al_dia", "mora", "pagadas"] as Filtro[]).map((f) => (
+            {(["todas", "al_dia", "mora", "pagadas", "sin_firmar"] as Filtro[]).map((f) => (
               <button key={f} onClick={() => setFiltro(f)} className={`rounded-md px-3 py-1 ${filtro === f ? "bg-white font-semibold shadow-sm" : "text-black/55"}`}>
-                {{ todas: "Todas", al_dia: "Al día", mora: "En mora", pagadas: "Pagadas" }[f]}
+                {{ todas: "Todas", al_dia: "Al día", mora: "En mora", pagadas: "Pagadas", sin_firmar: "Sin firmar" }[f]}
               </button>
             ))}
           </div>
@@ -74,6 +75,7 @@ export default function Ventas() {
                 <th className="py-2 pr-3 text-right">Precio</th>
                 <th className="py-2 pr-3 text-right">Saldo</th>
                 <th className="py-2 pr-3">Próxima cuota</th>
+                <th className="py-2 pr-3">Promesa</th>
                 <th className="py-2">Estado</th>
               </tr>
             </thead>
@@ -89,6 +91,7 @@ export default function Ventas() {
                   <td className="py-2.5 pr-3 text-right">{cop(v.precio - v.descuento)}</td>
                   <td className="py-2.5 pr-3 text-right font-semibold">{cop(r.saldoCapital)}</td>
                   <td className="py-2.5 pr-3">{r.proximaCuota ? <><div>{cop(r.proximaCuota.valor - r.proximaCuota.pagado)}</div><div className="text-xs text-black/45">{fecha(r.proximaCuota.fecha)}</div></> : "—"}</td>
+                  <td className="py-2.5 pr-3">{v.promesaFirmadaEl ? <span className="text-emerald-700">Firmada {fecha(v.promesaFirmadaEl)}</span> : <span className="font-semibold text-red-700">Sin firmar</span>}</td>
                   <td className="py-2.5">{r.saldoCapital === 0 ? <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-800">Pagada</span> : <BadgeCartera diasMora={r.diasMora} />}</td>
                 </tr>
               ))}
