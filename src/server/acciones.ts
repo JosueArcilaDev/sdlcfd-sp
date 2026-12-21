@@ -8,11 +8,7 @@ import { proyecto } from "@/db/schema";
 import { hoyBogota } from "@/lib/fecha";
 import type { AccionUI, ResultadoAccion } from "@/lib/store";
 import { crearCliente, crearProyecto, editarEmpresa, editarLote, editarProyecto, liberarSeparacion, reemplazarPlano, separarLote } from "@/modules/catalogo";
-<<<<<<< HEAD
-=======
-import { generarPdf } from "@/modules/documentos";
 import { asignarManzana, crearEtapa, eliminarEtapa, moverEtapa, renombrarEtapa } from "@/modules/etapas";
->>>>>>> 7319a39 (feat(etapas): etapa elegida en cookie, datos de etapas y acciones de la UI)
 import { ErrorNegocio, type Actor } from "@/modules/comun";
 import { registrarAbonoExtra, registrarPago, reversarPago } from "@/modules/pagos";
 import { crearVenta, refinanciarVenta } from "@/modules/ventas";

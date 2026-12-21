@@ -32,11 +32,12 @@ function Mapa() {
 
   const lotesPorId = useMemo(() => new Map(s.lotes.map((l) => [l.id, l])), [s.lotes]);
   const estadoDe = useCallback((id: string) => { const l = lotesPorId.get(id); return l && s.estadoLote(l); }, [lotesPorId, s]);
+  const enEtapa = useCallback((id: string) => { const l = lotesPorId.get(id); return !!l && s.enEtapa(l); }, [lotesPorId, s]);
   const visible = useCallback((id: string) => { const e = estadoDe(id); return !!e && filtro.has(e); }, [estadoDe, filtro]);
 
   const conteo = useMemo(() => {
     const c: Record<EstadoLote, number> = { disponible: 0, separado: 0, vendido: 0, bloqueado: 0 };
-    s.lotes.forEach((l) => c[s.estadoLote(l)]++);
+    s.lotesEtapa.forEach((l) => c[s.estadoLote(l)]++);
     return c;
   }, [s]);
 
@@ -96,7 +97,7 @@ function Mapa() {
             })}
             <div className="ml-auto"><Leyenda conteo={conteo} /></div>
           </div>
-          <Plano svg={s.planoSvg} estadoDe={estadoDe} seleccionado={sel} visible={visible} onSelect={(id) => setSel((x) => (x === id ? null : id))} onHover={setHover} />
+          <Plano svg={s.planoSvg} estadoDe={estadoDe} seleccionado={sel} visible={visible} enEtapa={enEtapa} onSelect={(id) => setSel((x) => (x === id ? null : id))} onHover={setHover} />
         </Card>
 
         <Card

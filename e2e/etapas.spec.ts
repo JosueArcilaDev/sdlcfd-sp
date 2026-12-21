@@ -1,0 +1,66 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const CLAVE = "demo12345";
+
+async function ingresar(page: Page, email: string) {
+  await page.goto("/ingresar");
+  await page.getByLabel("Correo").fill(email);
+  await page.getByLabel("Contraseña").fill(CLAVE);
+  await page.getByRole("button", { name: "Ingresar" }).click();
+  await page.waitForURL("**/inicio");
+}
+
+const estilo = (page: Page, id: string, prop: "visibility" | "fill") =>
+  page.locator(`.plano [id="${id}"]`).evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
+
+test("gerencia crea etapas, asigna una manzana y el mapa solo muestra esa etapa", async ({ page }) => {
+  await ingresar(page, "gerencia@demo.local");
+  await page.goto("/ventas");
+  const filasVentas = await page.locator("tbody tr").count();
+
+  // Configuración: crear dos etapas y pasar la manzana G a la primera.
+  await page.goto("/config/proyecto");
+  for (const nombre of ["Etapa 1", "Etapa 2"]) {
+    await page.getByLabel("Nueva etapa").fill(nombre);
+    await page.getByRole("button", { name: "Agregar" }).click();
+    await expect(page.getByRole("listitem").filter({ hasText: nombre })).toBeVisible();
+  }
+  await page.getByRole("combobox", { name: "Manzana", exact: true }).selectOption("G");
+  await page.getByLabel("Pasar a la etapa").selectOption({ label: "Etapa 1" });
+  await page.getByRole("button", { name: "Asignar" }).click();
+  await expect(page.getByText("26 lotes asignados")).toBeVisible();
+
+  // Menú: elegir Etapa 1.
+  await page.getByRole("combobox", { name: "Etapa", exact: true }).selectOption({ label: "Etapa 1" });
+  await expect(page.getByRole("combobox", { name: "Etapa", exact: true })).toHaveValue(/[0-9a-f-]{36}/);
+
+  // Mapa: G visible, O oculto; el lote seleccionado queda en negro.
+  await page.goto("/mapa");
+  await expect.poll(() => estilo(page, "O-01", "visibility")).toBe("hidden");
+  expect(await estilo(page, "G-07", "visibility")).toBe("visible");
+  await page.locator('.plano [id="G-07"]').click();
+  await expect.poll(() => estilo(page, "G-07", "fill")).toBe("rgb(29, 29, 27)");
+
+  // Lotes: solo la etapa; Ventas: todas.
+  await page.goto("/lotes");
+  await expect(page.getByText(/Etapa 1 · 26 lotes/)).toBeVisible();
+  await page.goto("/ventas");
+  await expect(page.locator("tbody tr")).toHaveCount(filasVentas);
+
+  // Volver a Todas y dejar la demo como estaba.
+  await page.getByRole("combobox", { name: "Etapa", exact: true }).selectOption({ label: "Todas" });
+  await expect(page.getByRole("combobox", { name: "Etapa", exact: true })).toHaveValue("");
+  await expect(page.getByRole("combobox", { name: "Etapa", exact: true })).toBeEnabled();
+  await page.goto("/mapa");
+  await expect.poll(() => estilo(page, "O-01", "visibility")).toBe("visible");
+  await page.goto("/config/proyecto");
+  await page.getByRole("combobox", { name: "Manzana", exact: true }).selectOption("G");
+  await page.getByLabel("Pasar a la etapa").selectOption({ label: "Sin etapa" });
+  await page.getByRole("button", { name: "Asignar" }).click();
+  await expect(page.getByText("26 lotes asignados")).toBeVisible();
+  page.on("dialog", (d) => d.accept());
+  for (let i = 0; i < 2; i++) {
+    await page.getByRole("button", { name: "Eliminar" }).first().click();
+  }
+  await expect(page.getByText("Este proyecto no tiene etapas.")).toBeVisible();
+});
