@@ -32,3 +32,8 @@ export async function proyectoActual(actor: Actor): Promise<string> {
   if (!primero) throw new ErrorNegocio("No hay proyectos activos");
   return primero.id;
 }
+
+/** Etapa elegida en el menú (cookie `etapa`), sin validar: cargarDatos la valida contra el proyecto. */
+export async function etapaActual(): Promise<string> {
+  return (await cookies()).get("etapa")?.value ?? "";
+}

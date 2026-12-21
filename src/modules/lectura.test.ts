@@ -11,6 +11,10 @@ import { cargarBitacora, cargarDatos, cargarVenta, opcionesBitacora } from "./le
 import { registrarAbonoExtra, reversarPago } from "./pagos";
 import { cuotasVenta } from "./plan";
 import { crearVenta } from "./ventas";
+import { asignarManzana, crearEtapa, eliminarEtapa, moverEtapa } from "./etapas";
+import { crearProyecto } from "./catalogo";
+import { proyectoMin } from "../db/fixtures";
+import { SIN_ETAPA, TODAS } from "../lib/etapas";
 
 const asesorA: Actor = { usuarioId: "asesor-a", rol: "asesor", nombre: "Ana Asesora" };
 const asesorB: Actor = { usuarioId: "asesor-b", rol: "asesor" };
@@ -203,5 +207,50 @@ describe("cargarBitacora", () => {
     const db = await conBitacora(3);
     expect((await cargarBitacora(db, gerente, { pagina: 0 })).pagina).toBe(1);
     expect((await cargarBitacora(db, gerente, { pagina: 99 })).filas).toHaveLength(0);
+  });
+});
+
+describe("cargarDatos: etapas", () => {
+  async function conEtapas() {
+    const m = await montar();
+    const { id: e1 } = await crearEtapa(m.db, gerente, m.proyectoId, "Etapa 1");
+    const { id: e2 } = await crearEtapa(m.db, gerente, m.proyectoId, "Etapa 2");
+    await asignarManzana(m.db, gerente, m.proyectoId, "G", e1);
+    return { ...m, e1, e2 };
+  }
+
+  it("trae las etapas ordenadas con su número de lotes y la etapa de cada lote", async () => {
+    const m = await conEtapas();
+    await moverEtapa(m.db, gerente, m.proyectoId, m.e2, "subir");
+    const d = await cargarDatos(m.db, gerente, m.proyectoId, HOY);
+    expect(d.etapas).toEqual([
+      { id: m.e2, nombre: "Etapa 2", orden: 1, lotes: 0 },
+      { id: m.e1, nombre: "Etapa 1", orden: 2, lotes: 2 },
+    ]);
+    const etapaDe = Object.fromEntries(d.lotes.map((l) => [l.id, l.etapaId]));
+    expect(etapaDe).toEqual({ "R-16": null, "R-17": null, "G-01": m.e1, "G-02": m.e1 });
+    expect(d.etapaSeleccionada).toBe(TODAS);
+  });
+
+  it("una etapa pedida del proyecto queda seleccionada", async () => {
+    const m = await conEtapas();
+    expect((await cargarDatos(m.db, asesorA, m.proyectoId, HOY, m.e1)).etapaSeleccionada).toBe(m.e1);
+  });
+
+  it("una etapa eliminada, de otro proyecto o inválida vale TODAS", async () => {
+    const m = await conEtapas();
+    await eliminarEtapa(m.db, gerente, m.proyectoId, m.e2);
+    expect((await cargarDatos(m.db, gerente, m.proyectoId, HOY, m.e2)).etapaSeleccionada).toBe(TODAS);
+    const { id: otro } = await crearProyecto(m.db, gerente, { ...proyectoMin, nombre: "Otro", planoSvg: "<svg><path id=\"A-01\" d=\"M0 0\"/></svg>" } as never);
+    const { id: ajena } = await crearEtapa(m.db, gerente, otro, "Etapa X");
+    expect((await cargarDatos(m.db, gerente, m.proyectoId, HOY, ajena)).etapaSeleccionada).toBe(TODAS);
+    expect((await cargarDatos(m.db, gerente, m.proyectoId, HOY, "basura")).etapaSeleccionada).toBe(TODAS);
+  });
+
+  it("SIN_ETAPA solo vale si hay lotes sin etapa", async () => {
+    const m = await conEtapas();
+    expect((await cargarDatos(m.db, gerente, m.proyectoId, HOY, SIN_ETAPA)).etapaSeleccionada).toBe(SIN_ETAPA);
+    await asignarManzana(m.db, gerente, m.proyectoId, "R", m.e1);
+    expect((await cargarDatos(m.db, gerente, m.proyectoId, HOY, SIN_ETAPA)).etapaSeleccionada).toBe(TODAS);
   });
 });
