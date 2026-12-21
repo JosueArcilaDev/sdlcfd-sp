@@ -26,7 +26,7 @@ export function Etapas() {
   return (
     <Card title="Etapas">
       <p className="mb-3 text-sm text-black/60">
-        Agrupan los lotes del plano. En el menú se elige una etapa y el mapa, la lista de lotes y el simulador muestran solo esa etapa.
+        Agrupan los lotes del plano. En el menú se elige una etapa y el mapa, la lista de lotes y la nueva venta muestran solo esa etapa; la lista de ventas tiene su propio filtro por etapa.
       </p>
       <ul className="mb-4 divide-y divide-black/5">
         {s.etapas.map((e, i) => (

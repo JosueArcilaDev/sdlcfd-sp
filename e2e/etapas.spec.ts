@@ -41,6 +41,13 @@ test("gerencia crea etapas, asigna una manzana y el mapa solo muestra esa etapa"
   await page.locator('.plano [id="G-07"]').click();
   await expect.poll(() => estilo(page, "G-07", "fill")).toBe("rgb(29, 29, 27)");
 
+  // Etapa sin lotes: el mapa avisa en vez de quedar en blanco.
+  await page.getByRole("combobox", { name: "Etapa", exact: true }).selectOption({ label: "Etapa 2" });
+  await expect(page.getByText("Esta etapa todavía no tiene lotes")).toBeVisible();
+  await expect(page.locator(".plano")).toHaveCount(0);
+  await page.getByRole("combobox", { name: "Etapa", exact: true }).selectOption({ label: "Etapa 1" });
+  await expect(page.locator(".plano")).toHaveCount(1);
+
   // Lotes: solo la etapa; Ventas: todas.
   await page.goto("/lotes");
   await expect(page.getByText(/Etapa 1 · 26 lotes/)).toBeVisible();

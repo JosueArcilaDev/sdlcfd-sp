@@ -97,7 +97,18 @@ function Mapa() {
             })}
             <div className="ml-auto"><Leyenda conteo={conteo} /></div>
           </div>
-          <Plano svg={s.planoSvg} estadoDe={estadoDe} seleccionado={sel} visible={visible} enEtapa={enEtapa} onSelect={setSel} onHover={setHover} />
+          {s.lotesEtapa.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-black/15 px-6 py-16 text-center text-sm text-black/55">
+              <p className="font-semibold text-black/70">Esta etapa todavía no tiene lotes</p>
+              <p className="mt-1">
+                {s.puede("config.editar")
+                  ? <>Asígnale manzanas en <Link href="/config/proyecto" className="underline">Configuración del proyecto</Link>, o elige otra etapa en el menú.</>
+                  : "Elige otra etapa en el menú."}
+              </p>
+            </div>
+          ) : (
+            <Plano svg={s.planoSvg} estadoDe={estadoDe} seleccionado={sel} visible={visible} enEtapa={enEtapa} onSelect={setSel} onHover={setHover} />
+          )}
         </Card>
 
         <Card title={lote ? `Lote ${lote.numero} · Manzana ${lote.manzana}` : "Detalle del lote"}>
