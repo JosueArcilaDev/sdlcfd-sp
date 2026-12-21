@@ -9,6 +9,7 @@ import { ErrorForm, useEnvio, useStore } from "@/lib/store";
 type Inicial = {
   precio: number; area: number; frente: number; fondo: number; esquinero: boolean;
   linderos: { norte: string; sur: string; oriente: string; occidente: string }; matricula: string; nomenclatura: string; bloqueado: boolean;
+  etapaId: string | null;
 };
 
 const dec = (t: string) => Number(t.trim().replace(",", "."));
@@ -23,6 +24,7 @@ export function FormLote({ codigo, inicial }: { codigo: string; inicial: Inicial
   const [linderos, setLinderos] = useState(inicial.linderos);
   const [matricula, setMatricula] = useState(inicial.matricula);
   const [nomenclatura, setNomenclatura] = useState(inicial.nomenclatura);
+  const [etapaId, setEtapaId] = useState(inicial.etapaId ?? "");
   const [guardado, setGuardado] = useState(false);
   const [errorLocal, setErrorLocal] = useState("");
   const { pendiente, error, enviar } = useEnvio();
@@ -38,7 +40,7 @@ export function FormLote({ codigo, inicial }: { codigo: string; inicial: Inicial
           if (![area, frente, fondo].every(Number.isFinite)) return setErrorLocal("Área, frente y fondo deben ser números.");
           setErrorLocal("");
           const r = await enviar(() =>
-            s.dispatch({ type: "editarLote", loteId: codigo, cambios: { precio: parseMonto(precio), area, frente, fondo, esquinero, linderos, matricula, nomenclatura, bloqueado } }),
+            s.dispatch({ type: "editarLote", loteId: codigo, cambios: { precio: parseMonto(precio), area, frente, fondo, esquinero, linderos, matricula, nomenclatura, bloqueado, etapaId: etapaId || null } }),
           );
           setGuardado(r.ok);
         }}
@@ -52,6 +54,13 @@ export function FormLote({ codigo, inicial }: { codigo: string; inicial: Inicial
         {(["norte", "sur", "oriente", "occidente"] as const).map((k) => (
           <Field key={k} label={`Lindero ${k}`}><input className={inputCls} value={linderos[k]} onChange={(e) => setLinderos({ ...linderos, [k]: e.target.value })} /></Field>
         ))}
+        <Field label="Etapa">
+          <select className={inputCls} value={etapaId} onChange={(e) => setEtapaId(e.target.value)}>
+            <option value="">Sin etapa</option>
+            {s.etapas.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
+          </select>
+        </Field>
+        <div className="hidden sm:block" />
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={esquinero} onChange={(e) => setEsquinero(e.target.checked)} /> Lote esquinero</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={bloqueado} onChange={(e) => setBloqueado(e.target.checked)} /> Bloqueado (no se puede separar ni vender)</label>
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
