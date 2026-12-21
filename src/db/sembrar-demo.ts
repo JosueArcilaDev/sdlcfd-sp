@@ -14,7 +14,7 @@ import type { Actor, Rol } from "../modules/comun";
 import { registrarAbonoExtra, registrarPago, reversarPago } from "../modules/pagos";
 import { crearUsuario } from "../modules/usuarios";
 import { crearVenta, refinanciarVenta } from "../modules/ventas";
-import { consecutivo, empresa, lote, pago, proyecto, ventaLote } from "./schema";
+import { consecutivo, empresa, lote, pago, proyecto, venta, ventaLote } from "./schema";
 import type { Db } from "./schema";
 
 export const CLAVE_DEMO = "demo12345";
@@ -112,6 +112,8 @@ export async function sembrarDemo(db: Db, o: OpcionesSiembra): Promise<boolean> 
       plazo: v.plazo, cuotaFija: v.modelo === "credito" ? v.cuotaFija : undefined, fechaDesembolso: v.fechaDesembolso,
       gastosAdmin: v.gastosAdmin, medio: v.pagos[0]?.medio ?? "efectivo", hoy: v.fecha, claveIdempotencia: randomUUID(),
     });
+    // Como la migración: las promesas sembradas quedan firmadas en la fecha de la venta.
+    await db.update(venta).set({ promesaFirmadaEl: v.fecha }).where(eq(venta.id, ventaId));
     ventas++;
     // Gastos administrativos e Inicial 1 ya los registró crearVenta al firmar.
     const posteriores = v.pagos.filter((x) => x.tipo !== "gastos_admin").slice(1);

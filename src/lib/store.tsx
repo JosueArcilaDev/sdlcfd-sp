@@ -39,7 +39,8 @@ export type AccionUI =
   | { type: "renombrarEtapa"; etapaId: string; nombre: string }
   | { type: "moverEtapa"; etapaId: string; direccion: "subir" | "bajar" }
   | { type: "eliminarEtapa"; etapaId: string }
-  | { type: "asignarManzana"; manzana: string; etapaId: string | null };
+  | { type: "asignarManzana"; manzana: string; etapaId: string | null }
+  | { type: "marcarPromesaFirmada"; ventaId: string; firmada: boolean; fecha?: string };
 
 export type ResultadoAccion = { ok: true; id?: string } | { ok: false; error: string };
 

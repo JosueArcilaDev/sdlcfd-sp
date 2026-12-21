@@ -10,7 +10,7 @@ import { NoEncontrado, SinPermiso, type Actor } from "./comun";
 import { cargarBitacora, cargarDatos, cargarVenta, opcionesBitacora } from "./lectura";
 import { registrarAbonoExtra, reversarPago } from "./pagos";
 import { cuotasVenta } from "./plan";
-import { crearVenta } from "./ventas";
+import { crearVenta, marcarPromesaFirmada } from "./ventas";
 import { asignarManzana, crearEtapa, eliminarEtapa, moverEtapa } from "./etapas";
 import { crearProyecto } from "./catalogo";
 import { proyectoMin } from "../db/fixtures";
@@ -252,5 +252,20 @@ describe("cargarDatos: etapas", () => {
     expect((await cargarDatos(m.db, gerente, m.proyectoId, HOY, SIN_ETAPA)).etapaSeleccionada).toBe(SIN_ETAPA);
     await asignarManzana(m.db, gerente, m.proyectoId, "R", m.e1);
     expect((await cargarDatos(m.db, gerente, m.proyectoId, HOY, SIN_ETAPA)).etapaSeleccionada).toBe(TODAS);
+  });
+});
+
+describe("cargarDatos: promesa firmada", () => {
+  it("la fecha de firma llega a la UI y agrega el evento 'Promesa firmada'", async () => {
+    const m = await montar();
+    await marcarPromesaFirmada(m.db, gerente, { ventaId: m.ventaA, firmada: true, fecha: "2024-10-20", hoy: HOY });
+    const d = await cargarDatos(m.db, gerente, m.proyectoId, HOY);
+    const a = d.ventas.find((v) => v.id === m.ventaA)!;
+    const b = d.ventas.find((v) => v.id === m.ventaB)!;
+    expect(a.promesaFirmadaEl).toBe("2024-10-20");
+    expect(b.promesaFirmadaEl).toBeNull();
+    expect(a.eventos).toContainEqual({ fecha: "2024-10-20", tipo: "promesa_firmada", descripcion: "Promesa firmada" });
+    expect(a.eventos).toHaveLength(2);
+    expect(b.eventos.map((e) => e.tipo)).toEqual(["venta"]);
   });
 });

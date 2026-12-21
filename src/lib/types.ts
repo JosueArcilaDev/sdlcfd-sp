@@ -72,7 +72,7 @@ export interface Pago {
 
 export interface EventoVenta {
   fecha: string;
-  tipo: "venta" | "abono_extra" | "refinanciacion" | "reverso";
+  tipo: "venta" | "abono_extra" | "refinanciacion" | "reverso" | "promesa_firmada";
   descripcion: string;
   planAnterior?: Cuota[];
 }
@@ -82,7 +82,9 @@ export interface Venta {
   codigo: string;
   clienteId: string;
   loteIds: string[]; // una promesa puede incluir varios lotes (ej. "LOTES MANZANA R #17 Y #18")
-  fecha: string; // firma de la promesa
+  fecha: string; // registro de la venta
+  /** Fecha en que el cliente firmó la promesa; null = sin firmar. */
+  promesaFirmadaEl: string | null;
   precio: number;
   descuento: number;
   modelo: Modelo;

@@ -6,7 +6,7 @@ import { clienteMin, montarVentaR16 } from "../db/fixtures";
 import { ErrorNegocio, NoEncontrado, SinPermiso, type Actor } from "./comun";
 import { restriccionViolada, separarLote } from "./catalogo";
 import { cuotasVenta, planVigente } from "./plan";
-import { crearVenta, refinanciarVenta } from "./ventas";
+import { crearVenta, marcarPromesaFirmada, refinanciarVenta } from "./ventas";
 import { refinanciar } from "../lib/finance";
 
 const asesor: Actor = { usuarioId: "asesor-a", rol: "asesor" };
@@ -192,5 +192,57 @@ describe("refinanciarVenta", () => {
     expect((await db.select().from(venta).where(eq(venta.id, ventaId)))[0].modelo).toBe("sin_interes");
     await refinanciarVenta(db, gerente, { ventaId, input });
     expect((await db.select().from(venta).where(eq(venta.id, ventaId)))[0].modelo).toBe("credito");
+  });
+});
+
+describe("marcarPromesaFirmada", () => {
+  const cartera: Actor = { usuarioId: "cartera-c", rol: "cartera" };
+  const DIA_ANTES = "2024-10-10";
+  const HOY_LUEGO = "2024-11-20";
+  async function conVenta() {
+    const m = await montarVentaR16();
+    const { ventaId } = await crearVenta(m.db, asesor, { ...m.ventaR16, hoy: HOY, claveIdempotencia: uuid() });
+    const firmadaEl = async () => (await m.db.select({ f: venta.promesaFirmadaEl }).from(venta).where(eq(venta.id, ventaId)))[0].f;
+    return { ...m, ventaId, firmadaEl };
+  }
+
+  it("una venta nueva nace sin firmar", async () => {
+    const m = await conVenta();
+    expect(await m.firmadaEl()).toBeNull();
+  });
+
+  it("cartera la marca con la fecha de la venta y con la fecha de hoy", async () => {
+    const m = await conVenta();
+    await marcarPromesaFirmada(m.db, cartera, { ventaId: m.ventaId, firmada: true, fecha: HOY, hoy: HOY_LUEGO });
+    expect(await m.firmadaEl()).toBe(HOY);
+    await marcarPromesaFirmada(m.db, cartera, { ventaId: m.ventaId, firmada: true, fecha: HOY_LUEGO, hoy: HOY_LUEGO });
+    expect(await m.firmadaEl()).toBe(HOY_LUEGO);
+  });
+
+  it("rechaza fecha anterior a la venta, futura o ausente", async () => {
+    const m = await conVenta();
+    await expect(marcarPromesaFirmada(m.db, cartera, { ventaId: m.ventaId, firmada: true, fecha: DIA_ANTES, hoy: HOY_LUEGO }))
+      .rejects.toThrow("La fecha de firma no puede ser anterior a la venta");
+    await expect(marcarPromesaFirmada(m.db, cartera, { ventaId: m.ventaId, firmada: true, fecha: "2024-11-21", hoy: HOY_LUEGO }))
+      .rejects.toThrow("La fecha de firma no puede ser futura");
+    await expect(marcarPromesaFirmada(m.db, cartera, { ventaId: m.ventaId, firmada: true, hoy: HOY_LUEGO }))
+      .rejects.toThrow("La fecha de firma es obligatoria");
+  });
+
+  it("desmarcar deja la fecha en null y audita antes/después", async () => {
+    const m = await conVenta();
+    await marcarPromesaFirmada(m.db, cartera, { ventaId: m.ventaId, firmada: true, fecha: HOY, hoy: HOY_LUEGO });
+    await marcarPromesaFirmada(m.db, cartera, { ventaId: m.ventaId, firmada: false, hoy: HOY_LUEGO });
+    expect(await m.firmadaEl()).toBeNull();
+    const filas = await m.db.select().from(bitacora).where(eq(bitacora.accion, "marcarPromesaFirmada"));
+    expect(filas.at(-1)).toMatchObject({ entidad: "venta", entidadId: m.ventaId, antes: { promesaFirmadaEl: HOY }, despues: { promesaFirmadaEl: null } });
+  });
+
+  it("el asesor no puede; venta anulada o inexistente falla", async () => {
+    const m = await conVenta();
+    await expect(marcarPromesaFirmada(m.db, asesor, { ventaId: m.ventaId, firmada: true, fecha: HOY, hoy: HOY })).rejects.toBeInstanceOf(SinPermiso);
+    await expect(marcarPromesaFirmada(m.db, cartera, { ventaId: uuid(), firmada: true, fecha: HOY, hoy: HOY })).rejects.toBeInstanceOf(NoEncontrado);
+    await m.db.update(venta).set({ estado: "anulada" }).where(eq(venta.id, m.ventaId));
+    await expect(marcarPromesaFirmada(m.db, cartera, { ventaId: m.ventaId, firmada: true, fecha: HOY, hoy: HOY })).rejects.toThrow("La venta está anulada");
   });
 });

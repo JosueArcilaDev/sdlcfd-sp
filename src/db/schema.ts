@@ -170,6 +170,8 @@ export const venta = pgTable(
     modelo: text().$type<"contado" | "sin_interes" | "credito">().notNull(),
     gastosAdmin: dinero("gastos_admin").notNull().default(0),
     estado: text().$type<"activa" | "pagada" | "anulada">().notNull().default("activa"),
+    /** Fecha en que el cliente firmó la promesa; null = sin firmar. */
+    promesaFirmadaEl: fecha("promesa_firmada_el"),
     claveIdempotencia: uuid(),
     creadoAt: creadoAt(),
   },
