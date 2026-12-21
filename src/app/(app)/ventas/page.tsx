@@ -12,6 +12,9 @@ export default function Ventas() {
   const s = useStore();
   const [q, setQ] = useState("");
   const [filtro, setFiltro] = useState<Filtro>("todas");
+  const [etapaFiltro, setEtapaFiltro] = useState("");
+  const etapasDe = (v: { loteIds: string[] }) => [...new Set(v.loteIds.map((id) => s.lotes.find((l) => l.id === id)?.etapaId ?? null))];
+  const nombresEtapa = (v: { loteIds: string[] }) => etapasDe(v).flatMap((id) => s.etapas.filter((e) => e.id === id).map((e) => e.nombre)).join(" / ") || "—";
 
   const filas = useMemo(
     () => s.ventas.flatMap((v) => { const c = s.cliente(v.clienteId); return c ? [{ v, r: s.resumenVenta(v), c }] : []; }).sort((a, b) => b.v.fecha.localeCompare(a.v.fecha)),
@@ -20,6 +23,7 @@ export default function Ventas() {
   const visibles = filas.filter(({ v, r, c }) => {
     const t = q.toLowerCase();
     if (t && !`${c.nombre} ${c.documento} ${v.loteIds.join(" ")} ${v.codigo}`.toLowerCase().includes(t)) return false;
+    if (etapaFiltro && !etapasDe(v).includes(etapaFiltro)) return false;
     if (filtro === "mora") return r.cuotasVencidas > 0;
     if (filtro === "al_dia") return r.cuotasVencidas === 0 && r.saldoCapital > 0;
     if (filtro === "pagadas") return r.saldoCapital === 0;
@@ -50,6 +54,12 @@ export default function Ventas() {
               </button>
             ))}
           </div>
+          {s.etapas.length > 0 && (
+            <select aria-label="Filtrar por etapa" className={`${inputCls} max-w-48`} value={etapaFiltro} onChange={(e) => setEtapaFiltro(e.target.value)}>
+              <option value="">Todas las etapas</option>
+              {s.etapas.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
+            </select>
+          )}
         </div>
         <div className="overflow-x-auto">
           <table className="num w-full min-w-[900px] text-sm">
@@ -58,6 +68,7 @@ export default function Ventas() {
                 <th className="py-2 pr-3">Código</th>
                 <th className="py-2 pr-3">Cliente</th>
                 <th className="py-2 pr-3">Lote</th>
+                {s.etapas.length > 0 && <th className="py-2 pr-3">Etapa</th>}
                 <th className="py-2 pr-3">Modelo</th>
                 <th className="py-2 pr-3">Fecha</th>
                 <th className="py-2 pr-3 text-right">Precio</th>
@@ -72,6 +83,7 @@ export default function Ventas() {
                   <td className="py-2.5 pr-3"><Link href={`/ventas/${v.id}`} className="font-semibold text-brand-700 hover:underline">{v.codigo}</Link></td>
                   <td className="py-2.5 pr-3"><div className="font-medium">{c.nombre}</div><div className="text-xs text-black/45">CC {c.documento}</div></td>
                   <td className="py-2.5 pr-3">{describeLotes(v.loteIds)}</td>
+                  {s.etapas.length > 0 && <td className="py-2.5 pr-3 text-black/60">{nombresEtapa(v)}</td>}
                   <td className="py-2.5 pr-3">{MODELO_LABEL[v.modelo]}</td>
                   <td className="py-2.5 pr-3">{fecha(v.fecha)}</td>
                   <td className="py-2.5 pr-3 text-right">{cop(v.precio - v.descuento)}</td>
