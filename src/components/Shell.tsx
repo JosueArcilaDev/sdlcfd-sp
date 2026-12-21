@@ -8,6 +8,7 @@ import { fecha } from "@/lib/format";
 import { useStore } from "@/lib/store";
 import type { Accion } from "@/modules/permisos";
 import { cambiarProyecto } from "@/server/acciones";
+import { SIN_ETAPA, TODAS } from "@/lib/etapas";
 
 const authClient = createAuthClient();
 
@@ -62,6 +63,12 @@ export function Shell({ children }: { children: ReactNode }) {
       await cambiarProyecto(id);
     });
 
+  const elegirEtapa = (etapaId: string) =>
+    startCambio(async () => {
+      await s.dispatch({ type: "cambiarEtapa", etapaId });
+    });
+  const haySinEtapa = s.lotes.some((l) => l.etapaId === null);
+
   const salir = async () => {
     await authClient.signOut();
     router.push("/ingresar");
@@ -88,6 +95,16 @@ export function Shell({ children }: { children: ReactNode }) {
             <div className="mt-0.5 text-sm font-bold">{s.proyecto.nombre}</div>
           )}
           <div className="text-xs text-black/50">{s.proyecto.municipio}</div>
+          {s.etapas.length > 0 && (
+            <>
+              <div className="mt-3 text-[11px] uppercase tracking-wider text-black/40">Etapa</div>
+              <select aria-label="Etapa" className="mt-0.5 w-full rounded-md border border-black/12 bg-white px-2 py-1 text-sm font-semibold" value={s.etapaSeleccionada} disabled={cambiando} onChange={(e) => elegirEtapa(e.target.value)}>
+                <option value={TODAS}>Todas</option>
+                {s.etapas.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
+                {haySinEtapa && <option value={SIN_ETAPA}>Sin etapa</option>}
+              </select>
+            </>
+          )}
         </div>
         <nav className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3">
           {NAV.filter((n) => !n.permiso || s.puede(n.permiso)).map((n) => (

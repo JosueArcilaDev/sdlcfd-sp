@@ -52,7 +52,7 @@ function NuevaVenta() {
   const [gastos, setGastos] = useState(num(s.condiciones.gastosAdministrativos));
   const [medio, setMedio] = useState<MedioPago>("efectivo");
 
-  const vendibles = s.lotes.filter((l) => ["disponible", "separado"].includes(s.estadoLote(l)));
+  const vendibles = s.lotesEtapa.filter((l) => ["disponible", "separado"].includes(s.estadoLote(l)));
   const desc = parseMonto(descuento);
   const neto = precioLista - desc;
   const inicialDefault = Math.round((neto * 0.25) / 500_000) * 500_000;

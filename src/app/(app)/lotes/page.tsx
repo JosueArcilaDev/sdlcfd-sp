@@ -6,17 +6,19 @@ import { cop, num } from "@/lib/format";
 import { useStore } from "@/lib/store";
 import type { EstadoLote } from "@/lib/types";
 import { BadgeLote, Card, PageHeader, inputCls } from "@/components/ui";
+import { SIN_ETAPA } from "@/lib/etapas";
 
 export default function Lotes() {
   const s = useStore();
   const [estado, setEstado] = useState<EstadoLote | "">("");
   const [mz, setMz] = useState("");
-  const manzanas = [...new Set(s.lotes.map((l) => l.manzana))];
-  const filas = s.lotes.filter((l) => (!estado || s.estadoLote(l) === estado) && (!mz || l.manzana === mz));
+  const manzanas = [...new Set(s.lotesEtapa.map((l) => l.manzana))];
+  const nombreEtapa = s.etapaSeleccionada === SIN_ETAPA ? "Sin etapa" : s.etapas.find((e) => e.id === s.etapaSeleccionada)?.nombre;
+  const filas = s.lotesEtapa.filter((l) => (!estado || s.estadoLote(l) === estado) && (!mz || l.manzana === mz));
 
   return (
     <>
-      <PageHeader title="Lotes" subtitle={`${s.proyecto.nombre} · ${s.lotes.length} lotes · matrícula global ${s.proyecto.matriculaGlobal}`} />
+      <PageHeader title="Lotes" subtitle={`${s.proyecto.nombre}${nombreEtapa ? ` · ${nombreEtapa}` : ""} · ${s.lotesEtapa.length} lotes · matrícula global ${s.proyecto.matriculaGlobal}`} />
       <Card>
         <div className="mb-4 flex flex-wrap gap-3">
           <select className={`${inputCls} max-w-48`} value={mz} onChange={(e) => setMz(e.target.value)}>
