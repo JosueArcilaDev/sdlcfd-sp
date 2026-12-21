@@ -88,7 +88,7 @@ export async function crearVenta(db: Db, actor: Actor, input: CrearVentaInput): 
         {
           motivo: "venta", tasaMensual: p.tasa, plazo: p.plan.length, cuotaFija: p.cuotaFija,
           fechaDesembolso: d.fechaDesembolso, montoBase: p.montoCredito,
-          descripcion: "Promesa de compraventa firmada", creadoPor: actor.usuarioId,
+          descripcion: "Promesa de compraventa registrada", creadoPor: actor.usuarioId,
         },
         cuotas,
       );

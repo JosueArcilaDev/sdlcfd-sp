@@ -17,3 +17,13 @@ export function centroDentro(c: Caja, cajas: Caja[]): boolean {
   const cy = c.y + c.height / 2;
   return cajas.some((k) => cx >= k.x && cx <= k.x + k.width && cy >= k.y && cy <= k.y + k.height);
 }
+
+const contiene = (k: Caja, c: Caja) => c.x >= k.x && c.y >= k.y && c.x + c.width <= k.x + k.width && c.y + c.height <= k.y + k.height;
+
+/**
+ * ¿Se oculta este texto del plano? Solo si cabe completo dentro de un lote oculto y su centro no está en un lote
+ * visible: así las etiquetas que montan sobre dos lotes (manzanas) y los números de lotes vecinos inclinados se ven.
+ */
+export function textoOculto(t: Caja, fuera: Caja[], dentro: Caja[]): boolean {
+  return !centroDentro(t, dentro) && fuera.some((k) => contiene(k, t));
+}

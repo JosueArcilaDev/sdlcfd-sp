@@ -34,7 +34,7 @@ describe("crearVenta", () => {
     expect(vl).toEqual([expect.objectContaining({ loteId, activa: true })]);
 
     const { version, filas } = await planVigente(db, ventaId);
-    expect(version).toMatchObject({ version: 1, motivo: "venta", vigente: true, plazo: 72, cuotaFija: 1_136_707, montoBase: 47_000_000, tasaMensual: 0.017, fechaDesembolso: HOY, descripcion: "Promesa de compraventa firmada", creadoPor: "asesor-a" });
+    expect(version).toMatchObject({ version: 1, motivo: "venta", vigente: true, plazo: 72, cuotaFija: 1_136_707, montoBase: 47_000_000, tasaMensual: 0.017, fechaDesembolso: HOY, descripcion: "Promesa de compraventa registrada", creadoPor: "asesor-a" });
     expect(filas).toHaveLength(73);
     expect(filas[0].etiqueta).toBe("Inicial 1");
 

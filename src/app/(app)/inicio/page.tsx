@@ -47,7 +47,7 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <Stat {...tarjeta("lotes")} label="Lotes disponibles" value={`${d.conteo.disponible} / ${s.lotes.length}`} hint={`${d.conteo.separado} separados · ${d.conteo.vendido} vendidos`} />
-        <Stat {...tarjeta("vendido")} label="Total vendido" value={millones(d.vendido)} hint={`${s.ventas.length} promesas firmadas`} />
+        <Stat {...tarjeta("vendido")} label="Total vendido" value={millones(d.vendido)} hint={`${s.ventas.filter((v) => v.promesaFirmadaEl).length} de ${s.ventas.length} promesas firmadas`} />
         <Stat {...tarjeta("cartera")} label="Cartera por cobrar" value={millones(d.cartera)} hint="Capital pendiente" />
         <Stat {...tarjeta("mora")} label="En mora" value={millones(d.valorMora)} hint={`${d.mora.length} promesas con cuotas vencidas (incluye intereses de mora)`} tone="danger" />
         <Stat {...tarjeta("recaudo")} label="Recaudo del mes" value={millones(d.recaudoMes)} tone="good" hint="Iniciales, cuotas, abonos y gastos" />
