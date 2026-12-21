@@ -107,7 +107,7 @@ describe("cargarDatos", () => {
     expect(v.plan).toHaveLength(72);
     expect(v.pagos.map((p) => p.tipo)).toEqual(["gastos_admin", "inicial"]);
     expect(v.pagos.every((p) => p.documentoId && p.estado === "vigente")).toBe(true);
-    expect(v.eventos).toEqual([{ fecha: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), tipo: "venta", descripcion: "Promesa de compraventa firmada" }]);
+    expect(v.eventos).toEqual([{ fecha: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), tipo: "venta", descripcion: "Promesa de compraventa registrada" }]);
   });
 
   it("abono extra y reverso generan eventos y pagos con su estado", async () => {

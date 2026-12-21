@@ -1,13 +1,24 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { centroDentro, encuadre, type Caja } from "@/lib/plano";
+import { encuadre, textoOculto, type Caja } from "@/lib/plano";
 import type { EstadoLote } from "@/lib/types";
 
-/** Caja del elemento en coordenadas del <svg> raíz (respeta las transformaciones de grupos del CAD). */
-function cajaEnSvg(el: SVGGraphicsElement, svg: SVGSVGElement): Caja {
-  const b = el.getBBox();
-  const m = svg.getScreenCTM()?.inverse().multiply(el.getScreenCTM() ?? new DOMMatrix());
+/**
+ * Caja del elemento en coordenadas del <svg> raíz (respeta las transformaciones de grupos del CAD).
+ * null si el elemento no se dibuja (dentro de <defs>, <symbol>, display:none) o el navegador no puede medirlo.
+ */
+function cajaEnSvg(el: SVGGraphicsElement, svg: SVGSVGElement): Caja | null {
+  let b: DOMRect, ctm: DOMMatrix | null, raiz: DOMMatrix | null;
+  try {
+    b = el.getBBox();
+    ctm = el.getScreenCTM();
+    raiz = svg.getScreenCTM();
+  } catch {
+    return null;
+  }
+  if (!ctm) return null;
+  const m = raiz?.inverse().multiply(ctm);
   if (!m) return { x: b.x, y: b.y, width: b.width, height: b.height };
   const pts = [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]].map(([x, y]) => new DOMPoint(x, y).matrixTransform(m));
   const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
@@ -20,7 +31,8 @@ function aplicarEtapa(root: HTMLElement, lotes: SVGGraphicsElement[], enEtapa?: 
   if (!svg) return;
   if (svg.dataset.vbOriginal === undefined) svg.dataset.vbOriginal = svg.getAttribute("viewBox") ?? "";
   const fuera = enEtapa ? lotes.filter((el) => !enEtapa(el.id)) : [];
-  lotes.forEach((el) => (el.dataset.fuera = fuera.includes(el) ? "1" : "0"));
+  const enFuera = new Set(fuera);
+  lotes.forEach((el) => (el.dataset.fuera = enFuera.has(el) ? "1" : "0"));
   const textos = Array.from(svg.querySelectorAll<SVGTextElement>("text"));
   if (!fuera.length) {
     textos.forEach((t) => (t.dataset.fuera = "0"));
@@ -29,9 +41,14 @@ function aplicarEtapa(root: HTMLElement, lotes: SVGGraphicsElement[], enEtapa?: 
     else svg.removeAttribute("viewBox");
     return;
   }
-  const cajasFuera = fuera.map((el) => cajaEnSvg(el, svg));
-  const dentro = lotes.filter((el) => !fuera.includes(el)).map((el) => cajaEnSvg(el, svg));
-  textos.forEach((t) => (t.dataset.fuera = centroDentro(cajaEnSvg(t, svg), cajasFuera) ? "1" : "0"));
+  const fueraSet = new Set(fuera);
+  const medir = (els: SVGGraphicsElement[]) => els.map((el) => cajaEnSvg(el, svg)).filter((k): k is Caja => k !== null);
+  const cajasFuera = medir(fuera);
+  const dentro = medir(lotes.filter((el) => !fueraSet.has(el)));
+  textos.forEach((t) => {
+    const caja = cajaEnSvg(t, svg);
+    t.dataset.fuera = caja && textoOculto(caja, cajasFuera, dentro) ? "1" : "0";
+  });
   const vb = encuadre(dentro, 20);
   if (vb) svg.setAttribute("viewBox", `${vb.x} ${vb.y} ${vb.width} ${vb.height}`);
 }

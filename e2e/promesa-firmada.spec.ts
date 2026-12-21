@@ -42,6 +42,7 @@ test("cartera marca la promesa firmada de una venta nueva y se ve en ventas", as
 
   // Cartera: la ve en el filtro "Sin firmar", la marca con la fecha por defecto (hoy) y sale del filtro.
   await ingresar(page, "cartera@demo.local");
+  await expect(page.getByText(/\d+ de \d+ promesas firmadas/)).toBeVisible();
   await page.goto("/ventas");
   await page.getByRole("button", { name: "Sin firmar" }).click();
   await expect(filaVenta(page, codigo)).toBeVisible();
