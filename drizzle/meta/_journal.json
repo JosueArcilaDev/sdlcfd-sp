@@ -29,6 +29,13 @@
       "when": 1795063515576,
       "tag": "0003_proyecto_tradicion",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797870095618,
+      "tag": "0004_etapas",
+      "breakpoints": true
     }
   ]
 }
