@@ -49,7 +49,7 @@ function DetalleVenta() {
       )}
       <PageHeader
         title={`${venta.codigo} · ${c.nombre}`}
-        subtitle={<>{describeLotes(venta.loteIds)} · {MODELO_LABEL[venta.modelo]}{venta.tasaMensual > 0 && ` al ${pct(venta.tasaMensual)} mensual`} · promesa firmada el {fecha(venta.fecha)}</>}
+        subtitle={<>{describeLotes(venta.loteIds)} · {MODELO_LABEL[venta.modelo]}{venta.tasaMensual > 0 && ` al ${pct(venta.tasaMensual)} mensual`} · venta del {fecha(venta.fecha)}</>}
         actions={
           activo && (
             <>
@@ -60,6 +60,8 @@ function DetalleVenta() {
           )
         }
       />
+
+      <PromesaFirmada venta={venta} />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="Precio" value={cop(venta.precio - venta.descuento)} hint={`+ gastos administrativos ${cop(venta.gastosAdmin)}`} />
@@ -329,5 +331,43 @@ function ReversoModal({ pago, onClose }: { pago: Pago; onClose: () => void }) {
         </div>
       </div>
     </Modal>
+  );
+}
+
+/** Estado de firma de la promesa; gerencia y cartera lo marcan con su fecha. */
+function PromesaFirmada({ venta }: { venta: Venta }) {
+  const s = useStore();
+  const { pendiente, error, enviar } = useEnvio();
+  const [marcada, setMarcada] = useState(venta.promesaFirmadaEl !== null);
+  const [fechaFirma, setFechaFirma] = useState(venta.promesaFirmadaEl ?? s.hoy);
+  const estado = venta.promesaFirmadaEl ? (
+    <span className="font-semibold text-emerald-700">Firmada el {fecha(venta.promesaFirmadaEl)}</span>
+  ) : (
+    <span className="font-semibold text-red-700">Sin firmar</span>
+  );
+  if (!s.puede("promesa.firmada")) return <p className="mb-4 text-sm">Promesa: {estado}</p>;
+  const cambio = marcada !== (venta.promesaFirmadaEl !== null) || (marcada && fechaFirma !== venta.promesaFirmadaEl);
+  return (
+    <form
+      className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-black/8 bg-white px-4 py-3 text-sm"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!marcada && !confirm("¿Marcar la promesa como sin firmar?")) return;
+        await enviar(() => s.dispatch({ type: "marcarPromesaFirmada", ventaId: venta.id, firmada: marcada, ...(marcada ? { fecha: fechaFirma } : {}) }));
+      }}
+    >
+      <label className="flex items-center gap-2 font-medium">
+        <input type="checkbox" checked={marcada} onChange={(e) => setMarcada(e.target.checked)} /> Promesa firmada
+      </label>
+      {marcada && (
+        <label className="flex items-center gap-2">
+          Fecha de firma
+          <input type="date" className={`${inputCls} w-auto`} value={fechaFirma} min={venta.fecha} max={s.hoy} onChange={(e) => setFechaFirma(e.target.value)} />
+        </label>
+      )}
+      <Button type="submit" variant="secondary" disabled={pendiente || !cambio}>Guardar</Button>
+      {estado}
+      <ErrorForm error={error} />
+    </form>
   );
 }
