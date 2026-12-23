@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { encuadre, textoOculto, type Caja } from "@/lib/plano";
 import type { EstadoLote } from "@/lib/types";
 
@@ -77,11 +77,17 @@ export function Plano({
 }) {
   const ref = useRef<HTMLDivElement>(null);
 
+  // El SVG se escribe a mano y solo cuando cambia: con dangerouslySetInnerHTML, React lo reescribía en
+  // cada render (p. ej. al mover el cursor) y se perdían las marcas de selección y estado.
+  useLayoutEffect(() => {
+    if (ref.current) ref.current.innerHTML = svg;
+  }, [svg]);
+
   useEffect(() => {
     const root = ref.current;
     if (!root) return;
     const lotes: SVGGraphicsElement[] = [];
-    let elegido: SVGElement | null = null;
+    let elegido: SVGGraphicsElement | null = null;
     root.querySelectorAll<SVGGraphicsElement>("[id]").forEach((el) => {
       const estado = estadoDe(el.id);
       if (!estado) return;
@@ -92,10 +98,10 @@ export function Plano({
       el.dataset.oculto = visible && !visible(el.id) ? "1" : "0";
       if (el.id === seleccionado) elegido = el;
     });
-    // Marca en la raíz si hay un lote seleccionado.
+    // Con un lote seleccionado, el resto se oscurece (CSS `.plano[data-seleccion="1"]`).
     root.dataset.seleccion = elegido ? "1" : "0";
-    // El SVG no tiene z-index: se pasa la figura al final de su grupo para que su borde no quede tapado por las vecinas.
-    const fig = elegido as SVGElement | null;
+    // El SVG no tiene z-index: la figura elegida pasa al final de su grupo para que su borde no quede tapado.
+    const fig = elegido as SVGGraphicsElement | null;
     if (fig?.parentNode && fig.parentNode.lastElementChild !== fig) fig.parentNode.appendChild(fig);
     aplicarEtapa(root, lotes, enEtapa);
   }, [svg, estadoDe, seleccionado, visible, enEtapa]);
@@ -115,7 +121,6 @@ export function Plano({
       }}
       onMouseOver={(e) => onHover?.(loteDe(e.target))}
       onMouseLeave={() => onHover?.(null)}
-      dangerouslySetInnerHTML={{ __html: svg }}
     />
   );
 }
