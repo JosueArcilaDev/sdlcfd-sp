@@ -10,7 +10,7 @@ async function ingresar(page: Page, email: string) {
   await page.waitForURL("**/inicio");
 }
 
-const estilo = (page: Page, id: string, prop: "visibility" | "fill") =>
+const estilo = (page: Page, id: string, prop: "visibility" | "fill" | "filter") =>
   page.locator(`.plano [id="${id}"]`).evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
 
 test("gerencia crea etapas, asigna una manzana y el mapa solo muestra esa etapa", async ({ page }) => {
@@ -34,12 +34,17 @@ test("gerencia crea etapas, asigna una manzana y el mapa solo muestra esa etapa"
   await page.getByRole("combobox", { name: "Etapa", exact: true }).selectOption({ label: "Etapa 1" });
   await expect(page.getByRole("combobox", { name: "Etapa", exact: true })).toHaveValue(/[0-9a-f-]{36}/);
 
-  // Mapa: G visible, O oculto; el lote seleccionado queda en negro.
+  // Mapa: G visible, O oculto; el lote seleccionado conserva su color y los demás quedan oscuros,
+  // aunque el cursor salga del lote.
   await page.goto("/mapa");
   await expect.poll(() => estilo(page, "O-01", "visibility")).toBe("hidden");
   expect(await estilo(page, "G-07", "visibility")).toBe("visible");
+  const colorG07 = await estilo(page, "G-07", "fill");
   await page.locator('.plano [id="G-07"]').click();
-  await expect.poll(() => estilo(page, "G-07", "fill")).toBe("rgb(29, 29, 27)");
+  await page.mouse.move(0, 0);
+  await expect.poll(() => estilo(page, "G-08", "filter")).toContain("grayscale");
+  expect(await estilo(page, "G-07", "filter")).not.toContain("grayscale");
+  expect(await estilo(page, "G-07", "fill")).toBe(colorG07);
 
   // Etapa sin lotes: el mapa avisa en vez de quedar en blanco.
   await page.getByRole("combobox", { name: "Etapa", exact: true }).selectOption({ label: "Etapa 2" });
