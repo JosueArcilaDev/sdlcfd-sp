@@ -56,6 +56,15 @@ test("gerencia crea etapas, asigna una manzana y el mapa solo muestra esa etapa"
   // Lotes: solo la etapa; Ventas: todas.
   await page.goto("/lotes");
   await expect(page.getByText(/Etapa 1 · 26 lotes/)).toBeVisible();
+
+  // Informe por etapa (de la etapa elegida): manzana G con sus lotes disponibles; la Etapa 2 no sale.
+  await page.getByRole("link", { name: "Informe por etapa" }).click();
+  await expect(page.getByRole("heading", { name: "Informe de lotes por etapa" })).toBeVisible();
+  const informe = page.locator(".doc");
+  await expect(informe.getByText("ETAPA 1", { exact: true })).toBeVisible();
+  await expect(informe.getByRole("row").filter({ hasText: /^G/ }).first()).toBeVisible();
+  await expect(informe.getByText("ETAPA 2", { exact: true })).toHaveCount(0);
+  await page.goto("/lotes");
   await page.goto("/ventas");
   await expect(page.locator("tbody tr")).toHaveCount(filasVentas);
 

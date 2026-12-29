@@ -9,7 +9,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BENEFICIOS } from "@/config/empresa";
 import { clausulasSeccionII } from "@/config/promesa-clausulas";
 import { numeroALetras, tasaEA, total, type Cuota } from "@/lib/finance";
-import { MODELO_LABEL, cop, fechaContrato, num, partesFecha, pct } from "@/lib/format";
+import { MODELO_LABEL, cop, fecha, fechaContrato, num, partesFecha, pct } from "@/lib/format";
+import { informePorEtapa } from "@/lib/informe-etapas";
 import { describeLotes, useStore } from "@/lib/store";
 import type { Cliente, Lote, Pago, Venta } from "@/lib/types";
 
@@ -432,6 +433,71 @@ export function FichaLoteDoc({ lote, precio }: { lote: Lote; precio?: number }) 
           )}
         </div>
       </div>
+    </>
+  );
+}
+
+// ---------- informe de lotes por etapa ----------
+
+/** Por etapa y manzana: lotes disponibles (con sus números) y cuántos hay separados, vendidos y bloqueados. Respeta la etapa del menú. */
+export function InformeEtapasDoc() {
+  const s = useStore();
+  const informe = informePorEtapa(s.etapas, s.lotes, s.estadoLote, s.etapaSeleccionada);
+  const celda = "border border-black px-2 py-1";
+  return (
+    <>
+      <div className="flex items-center justify-between gap-6">
+        <Logo className="w-32" />
+        <div className="text-right font-bold leading-tight">INFORME DE LOTES POR ETAPA<br />{s.proyecto.nombreDocs}<br /><span className="text-xs font-normal">Corte: {fecha(s.hoy)}</span></div>
+      </div>
+      {informe.length === 0 && <p className="mt-6">Este proyecto no tiene lotes.</p>}
+      {informe.map((e) => (
+        <section key={e.id} className="mt-6 break-inside-avoid">
+          <div className="flex items-baseline justify-between border-b-2 border-black pb-1">
+            <h2 className="text-base font-extrabold">{e.nombre.toUpperCase()}</h2>
+            <span className="text-xs">{e.totales.disponibles} disponibles de {e.totales.total} lotes</span>
+          </div>
+          {e.manzanas.length === 0 ? (
+            <p className="py-2 text-black/60">Sin lotes asignados.</p>
+          ) : (
+            <table className="num mt-2 w-full border-collapse text-[12px]">
+              <thead className="bg-black/10">
+                <tr>
+                  <th className={`${celda} text-left`}>Manzana</th>
+                  <th className={`${celda} text-right`}>Disponibles</th>
+                  <th className={`${celda} text-left`}>Lotes disponibles</th>
+                  <th className={`${celda} text-right`}>Separados</th>
+                  <th className={`${celda} text-right`}>Vendidos</th>
+                  <th className={`${celda} text-right`}>Bloqueados</th>
+                  <th className={`${celda} text-right`}>Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {e.manzanas.map((m) => (
+                  <tr key={m.manzana}>
+                    <td className={`${celda} font-bold`}>{m.manzana}</td>
+                    <td className={`${celda} text-right font-bold`}>{m.disponibles.length}</td>
+                    <td className={celda}>{m.disponibles.length ? m.disponibles.join(", ") : "—"}</td>
+                    <td className={`${celda} text-right`}>{m.separados}</td>
+                    <td className={`${celda} text-right`}>{m.vendidos}</td>
+                    <td className={`${celda} text-right`}>{m.bloqueados}</td>
+                    <td className={`${celda} text-right`}>{m.total}</td>
+                  </tr>
+                ))}
+                <tr className="font-bold">
+                  <td className={celda}>Total</td>
+                  <td className={`${celda} text-right`}>{e.totales.disponibles}</td>
+                  <td className={celda} />
+                  <td className={`${celda} text-right`}>{e.totales.separados}</td>
+                  <td className={`${celda} text-right`}>{e.totales.vendidos}</td>
+                  <td className={`${celda} text-right`}>{e.totales.bloqueados}</td>
+                  <td className={`${celda} text-right`}>{e.totales.total}</td>
+                </tr>
+              </tbody>
+            </table>
+          )}
+        </section>
+      ))}
     </>
   );
 }
