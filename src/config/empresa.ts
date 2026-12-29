@@ -45,3 +45,6 @@ export const CONDICIONES = {
 
 /** Medidas de urbanismo de cada frente (ficha técnica del lote). */
 export const URBANISMO = { anden: 1, zonaVerde: 2, calzada: 5 };
+
+/** Beneficios del proyecto que se listan en la ficha técnica del lote. */
+export const BENEFICIOS = ["Escrituras", "Licencia urbana", "Agua", "Energía", "Alcantarillado", "Calle pavimentada", "Andenes pavimentados"] as const;

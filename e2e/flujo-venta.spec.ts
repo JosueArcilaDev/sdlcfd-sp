@@ -94,6 +94,10 @@ test("la ficha del lote no depende de la geometría de ejemplo: plano nuevo y lo
   await expect(page.getByRole("heading", { name: "Ficha técnica · Lote 7 Manzana G" })).toBeVisible();
   await expect(page.getByLabel("Ubicación del lote G-07 en el plano")).toBeVisible();
   await expect(page.getByText(NOMBRE_DOCS).first()).toBeVisible();
+  // Como la diapositiva de la constructora: municipio en el encabezado, medidas y beneficios lado a lado.
+  await expect(page.getByText("BUGALAGRANDE VALLE DEL CAUCA")).toBeVisible();
+  await expect(page.getByText("BENEFICIOS", { exact: true })).toBeVisible();
+  await expect(page.getByText("Andenes pavimentados")).toBeVisible();
 
   // Gerencia reemplaza el plano por uno con un solo lote nuevo (Z-01): se crea sin medidas ni linderos.
   await page.goto("/mapa");
