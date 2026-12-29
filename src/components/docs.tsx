@@ -33,7 +33,7 @@ export function DocPage({ children, volver, titulo, documentoId }: { children: R
 }
 
 // eslint-disable-next-line @next/next/no-img-element
-const Logo = ({ className = "w-72" }: { className?: string }) => <img src="/gemma-logo.png" alt="Gemma Constructora e Inmobiliaria" className={className} />;
+const Logo = ({ className = "w-48" }: { className?: string }) => <img src="/santa-providencia-logo.png" alt="Constructora Santa Providencia S.A.S." className={className} />;
 
 const Rule = () => <div className="my-2 border-t border-black" />;
 
@@ -356,7 +356,7 @@ export function FichaLoteDoc({ lote, precio }: { lote: Lote; precio?: number }) 
   return (
     <>
       <div className="flex items-center justify-between gap-6">
-        <Logo className="w-64" />
+        <Logo className="w-44" />
         <div className="text-center text-xl font-extrabold leading-tight">PROYECTO URBANÍSTICO<br />{proyecto.nombreDocs}</div>
       </div>
       <div className="mt-6 grid grid-cols-[1fr_1.6fr] gap-6">
@@ -409,7 +409,7 @@ export function TablaAmortizacionDoc({ titulo, valorLote, iniciales, monto, tasa
   const totalAbonado = total(iniciales, "valor");
   return (
     <>
-      <div className="flex items-center justify-between"><Logo className="w-48" /><div className="text-right text-sm font-bold">{titulo}</div></div>
+      <div className="flex items-center justify-between"><Logo className="w-32" /><div className="text-right text-sm font-bold">{titulo}</div></div>
       <div className="mt-4 grid grid-cols-[1.2fr_1fr] gap-6 text-[12px]">
         <table className="xl">
           <tbody>
