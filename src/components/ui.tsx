@@ -18,7 +18,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 
 export function Card({ children, className = "", title, actions }: { children: ReactNode; className?: string; title?: ReactNode; actions?: ReactNode }) {
   return (
-    <section className={`rounded-xl border border-black/6 bg-white shadow-sm ${className}`}>
+    <section aria-label={typeof title === "string" ? title : undefined} className={`rounded-xl border border-black/6 bg-white shadow-sm ${className}`}>
       {title && (
         <div className="flex items-center justify-between gap-3 border-b border-black/6 px-5 py-3.5">
           <h2 className="text-sm font-semibold">{title}</h2>

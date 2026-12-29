@@ -35,7 +35,11 @@ export default function Dashboard() {
       .flatMap(({ v }) => cuotasDe(v).filter((c) => c.fecha >= s.hoy && c.fecha <= limite && estadoCuota(c, s.hoy) !== "pagada").map((c) => ({ v, c })))
       .sort((a, b) => a.c.fecha.localeCompare(b.c.fecha));
     const ultimos = [...pagos].sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 6);
-    return { conteo, cartera, mora, valorMora, vendido, recaudoMes, recaudo, proximas, ultimos };
+    const firmadas = s.ventas.filter((v) => v.promesaFirmadaEl).sort((a, b) => b.promesaFirmadaEl!.localeCompare(a.promesaFirmadaEl!) || b.fecha.localeCompare(a.fecha)).slice(0, 6);
+    // El mapa de inicio muestra solo la etapa elegida; su leyenda cuenta esos lotes.
+    const conteoEtapa: Record<EstadoLote, number> = { disponible: 0, separado: 0, vendido: 0, bloqueado: 0 };
+    s.lotesEtapa.forEach((l) => conteoEtapa[s.estadoLote(l)]++);
+    return { conteo, conteoEtapa, cartera, mora, valorMora, vendido, recaudoMes, recaudo, proximas, ultimos, firmadas };
   }, [s]);
 
   const maxRec = Math.max(...d.recaudo.map((r) => r.total), 1);
@@ -56,9 +60,9 @@ export default function Dashboard() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-3" title="Estado del proyecto" actions={<Link href="/mapa" className="text-xs font-semibold text-brand-600 hover:underline">Abrir mapa →</Link>}>
-          <Plano svg={s.planoSvg} estadoDe={(id) => { const l = s.lotes.find((x) => x.id === id); return l && s.estadoLote(l); }} onSelect={(id) => router.push(`/mapa?lote=${id}`)} />
+          <Plano svg={s.planoSvg} estadoDe={(id) => { const l = s.lotes.find((x) => x.id === id); return l && s.estadoLote(l); }} enEtapa={(id) => { const l = s.lotes.find((x) => x.id === id); return !!l && s.enEtapa(l); }} onSelect={(id) => router.push(`/mapa?lote=${id}`)} />
           <div className="mt-4">
-            <Leyenda conteo={d.conteo} />
+            <Leyenda conteo={d.conteoEtapa} />
           </div>
         </Card>
 
@@ -75,7 +79,7 @@ export default function Dashboard() {
         </Card>
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+      <div className="mt-6 grid gap-6 lg:grid-cols-2 2xl:grid-cols-4">
         <Card title="Clientes en mora" className="lg:col-span-1">
           {d.mora.length > 0 && (
             <div role="status" aria-label="Promesas de clientes en mora" className="mb-2 flex gap-3 rounded-lg bg-black/3 px-3 py-2 text-xs">
@@ -136,6 +140,26 @@ export default function Dashboard() {
                   <div className="text-right">
                     <div className="num text-sm font-semibold text-brand-600">{cop(p.monto)}</div>
                     <div className="text-xs text-black/50">{fecha(p.fecha)}</div>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+
+        <Card title="Últimas promesas firmadas">
+          {d.firmadas.length === 0 && <p className="text-sm text-black/50">Aún no hay promesas firmadas.</p>}
+          <ul className="divide-y divide-black/5">
+            {d.firmadas.map((v) => (
+              <li key={v.id}>
+                <Link href={`/ventas/${v.id}`} className="flex items-center justify-between gap-2 py-2.5 hover:opacity-75">
+                  <div>
+                    <div className="text-sm font-medium">{s.cliente(v.clienteId)?.nombre}</div>
+                    <div className="text-xs text-black/50">{v.loteIds.map((id) => { const l = s.lote(id); return l ? `Lote ${l.numero} · Manzana ${l.manzana}` : id; }).join(" · ")}</div>
+                  </div>
+                  <div className="text-right text-xs text-black/50">
+                    <div className="font-semibold text-black/70">{v.codigo}</div>
+                    {fecha(v.promesaFirmadaEl!)}
                   </div>
                 </Link>
               </li>

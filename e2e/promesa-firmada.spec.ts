@@ -55,4 +55,10 @@ test("cartera marca la promesa firmada de una venta nueva y se ve en ventas", as
   await expect(filaVenta(page, codigo).getByText(/Firmada /)).toBeVisible();
   await page.getByRole("button", { name: "Sin firmar" }).click();
   await expect(filaVenta(page, codigo)).toHaveCount(0);
+
+  // Inicio: la recién firmada encabeza «Últimas promesas firmadas» con lote, manzana y quién firmó.
+  await page.goto("/inicio");
+  const ultimas = page.getByRole("region", { name: "Últimas promesas firmadas" });
+  await expect(ultimas.getByRole("listitem").first()).toContainText("Luz Mery Rendón Cardona");
+  await expect(ultimas.getByRole("listitem").first()).toContainText("Lote 11 · Manzana G");
 });
