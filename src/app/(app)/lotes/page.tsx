@@ -18,7 +18,7 @@ export default function Lotes() {
 
   return (
     <>
-      <PageHeader title="Lotes" subtitle={`${s.proyecto.nombre}${nombreEtapa ? ` · ${nombreEtapa}` : ""} · ${s.lotesEtapa.length} lotes · matrícula global ${s.proyecto.matriculaGlobal}`} />
+      <PageHeader title="Lotes" subtitle={`${s.proyecto.nombre}${nombreEtapa ? ` · ${nombreEtapa}` : ""} · ${s.lotesEtapa.length} lotes · matrícula global ${s.proyecto.matriculaGlobal}`} actions={<Link href="/lotes/informe" className="rounded-lg border border-black/15 bg-white px-4 py-2 text-sm font-semibold hover:bg-black/5">Informe por etapa</Link>} />
       <Card>
         <div className="mb-4 flex flex-wrap gap-3">
           <select className={`${inputCls} max-w-48`} value={mz} onChange={(e) => setMz(e.target.value)}>
