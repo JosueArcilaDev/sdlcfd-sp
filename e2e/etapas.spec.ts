@@ -53,6 +53,11 @@ test("gerencia crea etapas, asigna una manzana y el mapa solo muestra esa etapa"
   await page.getByRole("combobox", { name: "Etapa", exact: true }).selectOption({ label: "Etapa 1" });
   await expect(page.locator(".plano")).toHaveCount(1);
 
+  // Inicio: el mapa también muestra solo la etapa.
+  await page.goto("/inicio");
+  await expect.poll(() => estilo(page, "O-01", "visibility")).toBe("hidden");
+  expect(await estilo(page, "G-07", "visibility")).toBe("visible");
+
   // Lotes: solo la etapa; Ventas: todas.
   await page.goto("/lotes");
   await expect(page.getByText(/Etapa 1 · 26 lotes/)).toBeVisible();
