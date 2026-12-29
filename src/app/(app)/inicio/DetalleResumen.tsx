@@ -43,6 +43,8 @@ const enlace = "font-semibold text-brand-700 hover:underline";
 
 export function DetalleResumen({ detalle, onCerrar, id }: { detalle: Detalle; onCerrar: () => void; id: string }) {
   const s = useStore();
+  // Igual que las tarjetas de inicio: solo los lotes y ventas de la etapa elegida.
+  const ventas = s.ventas.filter((v) => v.loteIds.some((id) => { const l = s.lote(id); return !!l && s.enEtapa(l); }));
   const [filtro, setFiltro] = useState<FiltroLotes>("disponible");
   const nombre = (clienteId: string) => s.cliente(clienteId)?.nombre;
   const tasa = s.condiciones.tasaMoraMensual;
@@ -50,7 +52,7 @@ export function DetalleResumen({ detalle, onCerrar, id }: { detalle: Detalle; on
   const cuerpo = useMemo(() => {
     switch (detalle) {
       case "lotes": {
-        const filas = detalleLotes(s.lotes, filtro);
+        const filas = detalleLotes(s.lotesEtapa, filtro);
         return (
           <>
             <div role="group" aria-label="Filtrar por estado" className="mb-3 flex flex-wrap gap-2">
@@ -83,7 +85,7 @@ export function DetalleResumen({ detalle, onCerrar, id }: { detalle: Detalle; on
         );
       }
       case "vendido": {
-        const d = detalleVendido(s.ventas, nombre);
+        const d = detalleVendido(ventas, nombre);
         if (!d.filas.length) return <Empty>Todavía no hay promesas firmadas.</Empty>;
         const conAsesor = d.filas.some((f) => f.asesor);
         return (
@@ -105,7 +107,7 @@ export function DetalleResumen({ detalle, onCerrar, id }: { detalle: Detalle; on
         );
       }
       case "cartera": {
-        const d = detalleCartera(s.ventas, s.hoy, tasa, nombre);
+        const d = detalleCartera(ventas, s.hoy, tasa, nombre);
         if (!d.filas.length) return <Empty>No hay saldos pendientes.</Empty>;
         return (
           <Tabla
@@ -125,7 +127,7 @@ export function DetalleResumen({ detalle, onCerrar, id }: { detalle: Detalle; on
         );
       }
       case "mora": {
-        const d = detalleMora(s.ventas, s.hoy, tasa, nombre);
+        const d = detalleMora(ventas, s.hoy, tasa, nombre);
         if (!d.filas.length) return <Empty>Nadie en mora.</Empty>;
         return (
           <>
@@ -151,7 +153,7 @@ export function DetalleResumen({ detalle, onCerrar, id }: { detalle: Detalle; on
         );
       }
       case "recaudo": {
-        const d = detalleRecaudoMes(s.ventas, s.hoy, nombre);
+        const d = detalleRecaudoMes(ventas, s.hoy, nombre);
         return (
           <>
             <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
