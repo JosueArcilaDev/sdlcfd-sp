@@ -1,4 +1,4 @@
-name: CI
+name: CI (verificación)
 on:
   push:
     branches: [main, entrega-1]
