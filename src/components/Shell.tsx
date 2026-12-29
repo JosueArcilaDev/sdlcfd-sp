@@ -107,7 +107,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <div className="border-b border-black/8 px-5 pb-4 pt-5">
           <Link href="/inicio">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/gemma-logo.png" alt="Gemma Constructora e Inmobiliaria" className="w-44" />
+            <img src="/santa-providencia-logo.png" alt="Constructora Santa Providencia S.A.S." className="w-44" />
           </Link>
           <div className="mt-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-black/45">SDLCFD SP</div>
         </div>

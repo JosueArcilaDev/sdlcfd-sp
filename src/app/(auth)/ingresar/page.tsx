@@ -37,7 +37,7 @@ export default function Ingresar() {
     <main className="grid min-h-screen place-items-center bg-[#f6f5f2] px-5">
       <form onSubmit={enviar} className="w-full max-w-sm rounded-2xl border border-black/6 bg-white p-8 shadow-xl shadow-black/5">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/gemma-logo.png" alt="Gemma Constructora e Inmobiliaria" className="mx-auto h-12" />
+        <img src="/santa-providencia-logo.png" alt="Constructora Santa Providencia S.A.S." className="mx-auto h-24" />
         <h1 className="mt-6 text-center text-xl font-bold tracking-tight">Ingresar</h1>
         <p className="mt-1 text-center text-xs font-bold tracking-[0.2em] text-black/40">SDLCFD SP</p>
         <div className="mt-6 space-y-4">
