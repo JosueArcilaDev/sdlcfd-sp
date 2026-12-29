@@ -7,6 +7,7 @@ import { MODELO_LABEL, cop, num, parseMonto, pct } from "@/lib/format";
 import { ErrorForm, construirPlan, describeLotes, useClaveIdempotencia, useEnvio, useStore } from "@/lib/store";
 import type { MedioPago } from "@/lib/types";
 import { PlanTable } from "@/components/PlanTable";
+import { MiniUbicacion } from "@/components/docs";
 import { NuevoClienteModal } from "@/components/NuevoClienteModal";
 import { BadgeLote, Button, Card, Field, PageHeader, inputCls } from "@/components/ui";
 import { addMonths } from "@/lib/finance";
@@ -225,6 +226,11 @@ function NuevaVenta() {
                 </dl>
               ) : (
                 <p className="text-sm text-red-700">{calc.error}</p>
+              )}
+              {lotesSel.length > 0 && (
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {lotesSel.map((l) => <div key={l!.id} className="rounded-lg border border-black/10 p-1"><MiniUbicacion lote={l!} /></div>)}
+                </div>
               )}
             </Card>
             {calc.ok && modelo !== "contado" && (
