@@ -32,6 +32,8 @@ test("asesor vende, cartera cobra, gerencia reversa y otro asesor no ve la venta
   await page.waitForURL(/\/ventas\/nueva/);
   await page.getByRole("button", { name: "Continuar →" }).click();
   await page.getByLabel("Valor Inicial 1").fill("15.000.000");
+  // Ubicación del lote junto al resumen, como en la ficha técnica.
+  await expect(page.getByLabel("Ubicación del lote G-07 en el plano")).toBeVisible();
   await expect(page.getByLabel("Tasa (mensual) %")).toHaveValue("1,7");
   await expect(page.getByLabel("Tiempo (meses)")).toHaveValue("72");
   await page.getByRole("button", { name: "Continuar →" }).click();

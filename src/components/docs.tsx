@@ -291,7 +291,7 @@ const enPlano = (svg: string, codigo: string) =>
   /^[A-Z]+-\d+$/.test(codigo) && new RegExp(`<(?:path|polygon|rect)\\b[^>]*\\bid="${codigo}"`).test(svg);
 
 /** Recorte del plano del proyecto alrededor del lote, marcado en rojo. Se omite si el lote no tiene figura en el plano. */
-function MiniUbicacion({ lote }: { lote: Lote }) {
+export function MiniUbicacion({ lote }: { lote: Lote }) {
   const { planoSvg } = useStore();
   const ref = useRef<HTMLDivElement>(null);
   const [listo, setListo] = useState(false);
