@@ -6,6 +6,7 @@
  */
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { BENEFICIOS } from "@/config/empresa";
 import { clausulasSeccionII } from "@/config/promesa-clausulas";
 import { numeroALetras, tasaEA, total, type Cuota } from "@/lib/finance";
 import { MODELO_LABEL, cop, fechaContrato, num, partesFecha, pct } from "@/lib/format";
@@ -288,7 +289,7 @@ export function PromesaDoc({ venta, cliente, lotes }: { venta: Venta; cliente: C
 const enPlano = (svg: string, codigo: string) =>
   /^[A-Z]+-\d+$/.test(codigo) && new RegExp(`<(?:path|polygon|rect)\\b[^>]*\\bid="${codigo}"`).test(svg);
 
-/** Recorte del plano del proyecto alrededor del lote, resaltado. Se omite si el lote no tiene figura en el plano. */
+/** Recorte del plano del proyecto alrededor del lote, marcado en rojo. Se omite si el lote no tiene figura en el plano. */
 function MiniUbicacion({ lote }: { lote: Lote }) {
   const { planoSvg } = useStore();
   const ref = useRef<HTMLDivElement>(null);
@@ -296,103 +297,136 @@ function MiniUbicacion({ lote }: { lote: Lote }) {
   const hay = !!planoSvg && enPlano(planoSvg, lote.id);
 
   useEffect(() => {
-    const svg = ref.current?.querySelector("svg");
+    // El SVG se escribe a mano: con dangerouslySetInnerHTML, React lo reescribía al volver a pintar y se perdía el recorte.
+    if (!ref.current || !hay) return;
+    ref.current.innerHTML = planoSvg;
+    const svg = ref.current.querySelector("svg");
     const fig = svg && Array.from(svg.querySelectorAll<SVGGraphicsElement>("[id]")).find((el) => el.id === lote.id);
     if (!svg || !fig) return;
     svg.querySelectorAll<SVGElement>("path[id], polygon[id], rect[id]").forEach((el) => {
-      if (/^[A-Z]+-\d+$/.test(el.id)) el.style.fill = el.id === lote.id ? "#ee733a" : "#eef0ea";
+      if (!/^[A-Z]+-\d+$/.test(el.id)) return;
+      el.style.fill = "#ffffff";
+      el.style.stroke = el.id === lote.id ? "#da0000" : "#9a9a9a";
+      el.style.strokeWidth = el.id === lote.id ? "4" : "1";
     });
-    fig.style.stroke = "#8a8a8a";
+    // La figura elegida va al final de su grupo para que su borde rojo no quede tapado.
+    fig.parentNode?.appendChild(fig);
     const b = fig.getBBox();
-    const lado = Math.max(b.width, b.height) * 4;
-    svg.setAttribute("viewBox", `${b.x + b.width / 2 - lado / 2} ${b.y + b.height / 2 - lado / 2} ${lado} ${lado}`);
+    // Números de lote legibles sobre fondo blanco.
+    svg.querySelectorAll<SVGElement>("text.lbl").forEach((t) => (t.style.fill = "#555"));
+    const lado = Math.max(b.width, b.height) * 9;
+    const alto = lado * 0.8;
+    // Sin salirse del plano: el recorte se corre hacia adentro cuando el lote está en un borde.
+    const [vx, vy, vw, vh] = (svg.getAttribute("viewBox") ?? "").split(/[\s,]+/).map(Number);
+    const dentro = (v: number, min: number, largo: number, tam: number) => (Number.isFinite(min) && Number.isFinite(largo) && largo > tam ? Math.min(Math.max(v, min), min + largo - tam) : v);
+    const x = dentro(b.x + b.width / 2 - lado / 2, vx, vw, lado);
+    const y = dentro(b.y + b.height / 2 - alto / 2, vy, vh, alto);
+    svg.setAttribute("viewBox", `${x} ${y} ${lado} ${alto}`);
     setListo(true);
-  }, [planoSvg, lote.id]);
+  }, [planoSvg, lote.id, hay]);
 
   if (!hay) return null;
-  return <div ref={ref} className={`plano ${listo ? "" : "invisible"}`} aria-label={`Ubicación del lote ${lote.id} en el plano`} dangerouslySetInnerHTML={{ __html: planoSvg }} />;
+  return <div ref={ref} className={`plano ${listo ? "" : "invisible"}`} aria-label={`Ubicación del lote ${lote.id} en el plano`} />;
 }
 
-/** Croquis del lote con sus medidas y linderos (sin depender de la geometría del plano). */
+/**
+ * Croquis del lote como en la diapositiva de la constructora: la vía a la izquierda (calzada, andén y zona verde)
+ * y el lote acostado, con el frente sobre la vía y el fondo a lo largo. Sin vía conocida se dibuja solo el lote.
+ */
 function Croquis({ lote }: { lote: Lote }) {
   const { urbanismo } = useStore();
-  const numDe = (s: string) => s.match(/lote No\. (\d+)/)?.[1];
-  const esVia = (s: string) => !!s.trim() && !numDe(s);
-  const norte = numDe(lote.linderos.norte), sur = numDe(lote.linderos.sur), or = numDe(lote.linderos.oriente), occ = numDe(lote.linderos.occidente);
-  // La vía va del lado (norte o sur) cuyo lindero no es otro lote; sin vía conocida no se dibuja.
-  const via = esVia(lote.linderos.sur) ? "sur" : esVia(lote.linderos.norte) ? "norte" : null;
-  const calleSur = via === "sur";
-  const W = 120, H = 260, X = 190, Y = 40;
-  const m = (x: number) => x.toFixed(2).replace(".", ",");
+  const esVia = (s: string) => !!s.trim() && !/lote No\. \d+/.test(s);
+  const hayVia = [lote.linderos.norte, lote.linderos.sur, lote.linderos.oriente, lote.linderos.occidente].some(esVia);
+  const frente = lote.frente || 1, fondo = lote.fondo || 1;
+  const x0 = hayVia ? 170 : 60;
+  const escala = Math.min((500 - x0) / fondo, 190 / frente);
+  const w = fondo * escala, h = frente * escala;
+  const y0 = 150 - h / 2;
+  const m = (v: number) => `${num(v)} M`;
+  const linea = "#9b8fd0";
   return (
-    <svg viewBox="0 0 500 340" className="w-full" fontFamily="Calibri, Arial, sans-serif">
-      {via && (
+    <svg viewBox="0 0 520 300" className="w-full" fontFamily="Arial, sans-serif" aria-label={`Croquis del lote ${lote.id}`}>
+      {hayVia && (
         <g>
-          <rect x={20} y={calleSur ? Y + H + 8 : 6} width={460} height={14} fill="#d9d9d9" />
-          <rect x={20} y={calleSur ? Y + H + 22 : 20} width={460} height={8} fill="#a8d08d" />
-          <text x={250} y={calleSur ? Y + H + 19 : 17} fontSize={10} textAnchor="middle" fill="#555">{(calleSur ? lote.linderos.sur : lote.linderos.norte).toUpperCase()} · CALZADA {urbanismo.calzada} ML · Z. VERDE {urbanismo.zonaVerde} ML · ANDÉN {urbanismo.anden} ML</text>
+          <rect x={20} y={10} width={34} height={280} fill="#d9d9d9" />
+          <line x1={54} y1={150} x2={92} y2={150} stroke="#555" strokeWidth={1} />
+          <text x={73} y={164} fontSize={11} textAnchor="middle" fill="#222">{num(urbanismo.anden)} ML</text>
+          <rect x={92} y={10} width={44} height={280} fill="#92d050" />
+          <text x={114} y={146} fontSize={12} textAnchor="middle" fill="#222">{num(urbanismo.zonaVerde)} ML</text>
+          <line x1={136} y1={150} x2={x0} y2={150} stroke="#555" strokeWidth={1} />
         </g>
       )}
-      {occ && <text x={X - 50} y={Y + H / 2} fontSize={56} textAnchor="middle" fill="#bbb" fontWeight={700}>{occ}</text>}
-      {or && <text x={X + W + 50} y={Y + H / 2} fontSize={56} textAnchor="middle" fill="#bbb" fontWeight={700}>{or}</text>}
-      {via !== "sur" && sur && <text x={X + W / 2} y={Y + H + 60} fontSize={22} textAnchor="middle" fill="#bbb" fontWeight={700}>{sur}</text>}
-      {via !== "norte" && norte && <text x={X + W / 2} y={Y - 8} fontSize={22} textAnchor="middle" fill="#bbb" fontWeight={700}>{norte}</text>}
-      <rect x={X} y={Y} width={W} height={H} fill="#fff" stroke="#8e44ad" strokeWidth={1.5} />
-      <text x={X + W / 2} y={Y + H / 2 + 20} fontSize={64} textAnchor="middle" fontWeight={700}>{lote.numero}</text>
-      <text x={X + W / 2} y={Y + 14} fontSize={11} textAnchor="middle" fill="#2e7d32" fontWeight={700}>{m(lote.frente)}</text>
-      <text x={X + W / 2} y={Y + H - 5} fontSize={11} textAnchor="middle" fill="#2e7d32" fontWeight={700}>{m(lote.frente)}</text>
-      <text x={X - 6} y={Y + H / 2} fontSize={11} textAnchor="end" fill="#2e7d32" fontWeight={700}>{m(lote.fondo)}</text>
-      <text x={X + W + 6} y={Y + H / 2} fontSize={11} fill="#2e7d32" fontWeight={700}>{m(lote.fondo)}</text>
-      <text x={480} y={Y + 4} fontSize={13} textAnchor="end" fontWeight={800}>N ↑</text>
+      <line x1={x0} y1={y0} x2={x0 + w} y2={y0} stroke={linea} strokeWidth={1.5} />
+      <line x1={x0} y1={y0 + h} x2={x0 + w} y2={y0 + h} stroke={linea} strokeWidth={1.5} />
+      <line x1={x0} y1={y0} x2={x0} y2={y0 + h} stroke={linea} strokeWidth={1.5} />
+      <line x1={x0 + w} y1={y0} x2={x0 + w} y2={y0 + h} stroke={linea} strokeWidth={1.5} />
+      <text x={x0 + w / 2} y={y0 - 6} fontSize={13} textAnchor="middle" fill="#222">{m(lote.fondo)}</text>
+      <text x={x0 + w / 2} y={y0 + h + 16} fontSize={13} textAnchor="middle" fill="#222">{m(lote.fondo)}</text>
+      <text x={x0 + 6} y={y0 + h / 2 + 4} fontSize={13} fill="#222">{m(lote.frente)}</text>
+      <text x={x0 + w - 6} y={y0 + h / 2 + 4} fontSize={13} textAnchor="end" fill="#222">{m(lote.frente)}</text>
+      <text x={x0 + w / 2} y={150} fontSize={64} textAnchor="middle" dominantBaseline="central" fill="#555" transform={`rotate(-90 ${x0 + w / 2} 150)`}>{lote.numero}</text>
     </svg>
   );
 }
 
+const Caja = ({ titulo, children, className = "" }: { titulo: ReactNode; children: ReactNode; className?: string }) => (
+  <div className={`border border-black ${className}`}>
+    <div className="border-b border-black bg-black/10 px-2 py-1 text-center font-bold leading-tight">{titulo}</div>
+    {children}
+  </div>
+);
+
 export function FichaLoteDoc({ lote, precio }: { lote: Lote; precio?: number }) {
   const { urbanismo, proyecto } = useStore();
   const tipo = lote.esquinero ? "esquinero" : "medianero";
+  const nombreCorto = proyecto.nombreDocs.replace(/^URBANIZACI[ÓO]N\s+/i, "");
+  const conEl = (s: string) => s.replace("lote No.", "el lote No.");
   return (
     <>
-      <div className="flex items-center justify-between gap-6">
-        <Logo className="w-44" />
-        <div className="text-center text-xl font-extrabold leading-tight">PROYECTO URBANÍSTICO<br />{proyecto.nombreDocs}</div>
+      {/* La ficha se imprime en hoja horizontal, como la diapositiva. */}
+      <style>{"@media print { @page { size: letter landscape; } }"}</style>
+      <div className="grid grid-cols-[1fr_1.5fr] items-center gap-6">
+        <div className="flex justify-center"><Logo className="w-44" /></div>
+        <div className="text-center text-2xl font-extrabold leading-tight">
+          PROYECTO URBANÍSTICO<br />{nombreCorto}<br /><span className="text-xl">{proyecto.municipio.replace(/,/g, "").toUpperCase()}</span>
+        </div>
       </div>
-      <div className="mt-6 grid grid-cols-[1fr_1.6fr] gap-6">
-        <div className="space-y-5">
-          <div className="border border-black">
-            <div className="border-b border-black p-2 text-center font-bold leading-tight">LOTE #{lote.numero} MANZANA {lote.manzana}<br />{proyecto.nombreDocs}</div>
-            <div className="p-2"><MiniUbicacion lote={lote} /></div>
-          </div>
-          <div className="border border-black">
-            <div className="border-b border-black p-1.5 text-center font-bold">ÁREA Y MEDIDAS</div>
-            <ul className="list-disc p-2 pl-7 font-bold leading-6">
-              <li>ÁREA: <span className="ml-6">{lote.area} M2</span></li>
-              <li>NORTE: <span className="ml-5">{lote.frente} M</span></li>
-              <li>SUR: <span className="ml-8">{lote.frente} M</span></li>
-              <li>ORIENTE: <span className="ml-3">{lote.fondo} M</span></li>
-              <li>OCCIDENTE: <span className="ml-1">{lote.fondo} M</span></li>
-              <li>ANDÉN: <span className="ml-5">{urbanismo.anden} ML</span></li>
-              <li>Z. VERDE: <span className="ml-3">{urbanismo.zonaVerde} ML</span></li>
-              <li>CALZADA: <span className="ml-3">{urbanismo.calzada} ML</span></li>
+      <div className="mt-4 grid grid-cols-[1fr_1.5fr] gap-5">
+        <div className="space-y-4">
+          <Caja titulo="UBICACIÓN">
+            <div className="p-1"><MiniUbicacion lote={lote} /></div>
+          </Caja>
+          <div className="grid grid-cols-2 border border-black text-[12px]">
+            <div className="border-b border-r border-black bg-black/10 py-1 text-center font-bold">ÁREA Y MEDIDAS</div>
+            <div className="border-b border-black bg-black/10 py-1 text-center font-bold">BENEFICIOS</div>
+            <ul className="list-disc border-r border-black py-1 pl-6 pr-1 leading-5">
+              <li>Área: {num(lote.area)} M2</li>
+              <li>Norte: {num(lote.frente)} M</li>
+              <li>Sur: {num(lote.frente)} M</li>
+              <li>Oriente: {num(lote.fondo)} M</li>
+              <li>Occidente: {num(lote.fondo)} M</li>
+              <li>Andén: {num(urbanismo.anden)} ML</li>
+              <li>Zona verde: {num(urbanismo.zonaVerde)} ML</li>
+              <li>Calzada: {num(urbanismo.calzada)} ML</li>
+            </ul>
+            <ul className="list-disc py-1 pl-6 pr-1 leading-5">
+              {BENEFICIOS.map((b) => <li key={b}>{b}</li>)}
             </ul>
           </div>
         </div>
-        <div className="space-y-5">
-          <div className="border border-black">
-            <div className="border-b border-black p-2 text-center font-bold">UBICACIÓN</div>
+        <div className="space-y-4">
+          <Caja titulo={<>LOTE #{lote.numero} MANZANA {lote.manzana}<br />{proyecto.nombreDocs}</>}>
             <div className="p-3"><Croquis lote={lote} /></div>
-          </div>
-          <div className="border border-black">
-            <div className="border-b border-black p-1.5 text-center font-bold">DESCRIPCIÓN</div>
+          </Caja>
+          <Caja titulo="DESCRIPCIÓN">
             <p className="p-2 text-justify">
-              El lote No {lote.numero} de la manzana ({lote.manzana}) tiene como característica general ser un lote {tipo} de una de las manzanas, se ubica al norte con {lote.linderos.norte.replace("lote No.", "el lote No.")}, al sur con {lote.linderos.sur.replace("lote No.", "el lote No.")}, al oriente con {lote.linderos.oriente.replace("lote No.", "el lote No.")} y al occidente con {lote.linderos.occidente.replace("lote No.", "el lote No.")}.
+              Lote No. {lote.numero} de la manzana ({lote.manzana}) tiene como característica general ser un lote {tipo} de una de las manzanas, se ubica al norte con {conEl(lote.linderos.norte)}, al sur con {conEl(lote.linderos.sur)}, al oriente con {conEl(lote.linderos.oriente)} y al occidente con {conEl(lote.linderos.occidente)}.
             </p>
-          </div>
+          </Caja>
           {precio !== undefined && (
-            <div className="border border-black">
-              <div className="border-b border-black p-1.5 text-center font-bold">VALOR</div>
+            <Caja titulo="VALOR">
               <p className="p-2 text-center text-lg font-extrabold">{cop(precio)}</p>
-            </div>
+            </Caja>
           )}
         </div>
       </div>
