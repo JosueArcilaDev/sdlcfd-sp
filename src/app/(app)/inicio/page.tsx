@@ -8,6 +8,7 @@ import { cuotasDe, describeLotes, useStore } from "@/lib/store";
 import type { EstadoLote } from "@/lib/types";
 import { Plano, Leyenda } from "@/components/Plano";
 import { BadgeCartera, Card, PageHeader, Stat } from "@/components/ui";
+import { SIN_ETAPA } from "@/lib/etapas";
 import { useRouter } from "next/navigation";
 
 
@@ -15,15 +16,18 @@ export default function Dashboard() {
   const s = useStore();
   const router = useRouter();
 
+  // Todo el inicio (indicadores, mapa y cuadros) es de la etapa elegida en el menú; con «Todas», del proyecto.
+  const ventas = useMemo(() => s.ventas.filter((v) => v.loteIds.some((id) => { const l = s.lote(id); return !!l && s.enEtapa(l); })), [s]);
+
   const d = useMemo(() => {
     const conteo: Record<EstadoLote, number> = { disponible: 0, separado: 0, vendido: 0, bloqueado: 0 };
-    s.lotes.forEach((l) => conteo[s.estadoLote(l)]++);
-    const filas = s.ventas.map((v) => ({ v, r: s.resumenVenta(v) }));
+    s.lotesEtapa.forEach((l) => conteo[s.estadoLote(l)]++);
+    const filas = ventas.map((v) => ({ v, r: s.resumenVenta(v) }));
     const cartera = filas.reduce((a, f) => a + f.r.saldoCapital, 0);
     const mora = filas.filter((f) => f.r.cuotasVencidas > 0).sort((a, b) => b.r.diasMora - a.r.diasMora);
     const valorMora = mora.reduce((a, f) => a + f.r.totalParaPonerseAlDia, 0);
-    const vendido = s.ventas.reduce((a, v) => a + v.precio - v.descuento, 0);
-    const pagos = s.ventas.flatMap((v) => v.pagos.filter((p) => p.estado === "vigente" && p.tipo !== "reverso").map((p) => ({ ...p, v })));
+    const vendido = ventas.reduce((a, v) => a + v.precio - v.descuento, 0);
+    const pagos = ventas.flatMap((v) => v.pagos.filter((p) => p.estado === "vigente" && p.tipo !== "reverso").map((p) => ({ ...p, v })));
     const mesActual = s.hoy.slice(0, 7);
     const recaudoMes = pagos.filter((p) => p.fecha.startsWith(mesActual)).reduce((a, p) => a + p.monto, 0);
     const meses = Array.from({ length: 6 }, (_, i) => addMonths(s.hoy, i - 5).slice(0, 7));
@@ -33,23 +37,21 @@ export default function Dashboard() {
       .flatMap(({ v }) => cuotasDe(v).filter((c) => c.fecha >= s.hoy && c.fecha <= limite && estadoCuota(c, s.hoy) !== "pagada").map((c) => ({ v, c })))
       .sort((a, b) => a.c.fecha.localeCompare(b.c.fecha));
     const ultimos = [...pagos].sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 6);
-    const firmadas = s.ventas.filter((v) => v.promesaFirmadaEl).sort((a, b) => b.promesaFirmadaEl!.localeCompare(a.promesaFirmadaEl!) || b.fecha.localeCompare(a.fecha)).slice(0, 6);
-    // El mapa de inicio muestra solo la etapa elegida; su leyenda cuenta esos lotes.
-    const conteoEtapa: Record<EstadoLote, number> = { disponible: 0, separado: 0, vendido: 0, bloqueado: 0 };
-    s.lotesEtapa.forEach((l) => conteoEtapa[s.estadoLote(l)]++);
-    return { conteo, conteoEtapa, cartera, mora, valorMora, vendido, recaudoMes, recaudo, proximas, ultimos, firmadas };
-  }, [s]);
+    const firmadas = ventas.filter((v) => v.promesaFirmadaEl).sort((a, b) => b.promesaFirmadaEl!.localeCompare(a.promesaFirmadaEl!) || b.fecha.localeCompare(a.fecha)).slice(0, 6);
+    return { conteo, cartera, mora, valorMora, vendido, recaudoMes, recaudo, proximas, ultimos, firmadas };
+  }, [s, ventas]);
 
+  const nombreEtapa = s.etapaSeleccionada === SIN_ETAPA ? "Sin etapa" : s.etapas.find((e) => e.id === s.etapaSeleccionada)?.nombre;
   const maxRec = Math.max(...d.recaudo.map((r) => r.total), 1);
   const mesLbl = (m: string) => new Date(m + "-01T00:00:00Z").toLocaleDateString("es-CO", { month: "short", timeZone: "UTC" }).replace(".", "");
 
   return (
     <>
-      <PageHeader title="Resumen general" subtitle={`${s.proyecto.nombre} · ${s.proyecto.municipio} · ${s.lotes.length} lotes`} />
+      <PageHeader title="Resumen general" subtitle={`${s.proyecto.nombre}${nombreEtapa ? ` · ${nombreEtapa}` : ""} · ${s.proyecto.municipio} · ${s.lotesEtapa.length} lotes`} />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-        <Stat label="Lotes disponibles" value={`${d.conteo.disponible} / ${s.lotes.length}`} hint={`${d.conteo.separado} separados · ${d.conteo.vendido} vendidos`} />
-        <Stat label="Total vendido" value={millones(d.vendido)} hint={`${s.ventas.filter((v) => v.promesaFirmadaEl).length} de ${s.ventas.length} promesas firmadas`} />
+        <Stat label="Lotes disponibles" value={`${d.conteo.disponible} / ${s.lotesEtapa.length}`} hint={`${d.conteo.separado} separados · ${d.conteo.vendido} vendidos`} />
+        <Stat label="Total vendido" value={millones(d.vendido)} hint={`${ventas.filter((v) => v.promesaFirmadaEl).length} de ${ventas.length} promesas firmadas`} />
         <Stat label="Cartera por cobrar" value={millones(d.cartera)} hint="Capital pendiente" />
         <Stat label="En mora" value={millones(d.valorMora)} hint={`${d.mora.length} promesas con cuotas vencidas (incluye intereses de mora)`} tone="danger" />
         <Stat label="Recaudo del mes" value={millones(d.recaudoMes)} tone="good" hint="Iniciales, cuotas, abonos y gastos" />
@@ -59,7 +61,7 @@ export default function Dashboard() {
         <Card className="lg:col-span-3" title="Estado del proyecto" actions={<Link href="/mapa" className="text-xs font-semibold text-brand-600 hover:underline">Abrir mapa →</Link>}>
           <Plano svg={s.planoSvg} estadoDe={(id) => { const l = s.lotes.find((x) => x.id === id); return l && s.estadoLote(l); }} enEtapa={(id) => { const l = s.lotes.find((x) => x.id === id); return !!l && s.enEtapa(l); }} onSelect={(id) => router.push(`/mapa?lote=${id}`)} />
           <div className="mt-4">
-            <Leyenda conteo={d.conteoEtapa} />
+            <Leyenda conteo={d.conteo} />
           </div>
         </Card>
 
