@@ -8,6 +8,7 @@ describe("esPublica", () => {
   });
   it("los estáticos reales son públicos", () => {
     expect(esPublica("/gemma-logo.png")).toBe(true);
+    expect(esPublica("/santa-providencia-logo.png")).toBe(true);
     expect(esPublica("/favicon.ico")).toBe(true);
     expect(esPublica("/_next/static/chunks/a.js")).toBe(true);
     expect(esPublica("/ingresar")).toBe(true);
