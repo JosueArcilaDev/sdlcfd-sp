@@ -6,6 +6,7 @@ import { addDays, addMonths, estadoCuota } from "@/lib/finance";
 import { cop, fecha, millones } from "@/lib/format";
 import { cuotasDe, describeLotes, useStore } from "@/lib/store";
 import { esRecaudo, indicadores } from "@/lib/resumen-detalle";
+import type { EstadoLote } from "@/lib/types";
 import { Plano, Leyenda } from "@/components/Plano";
 import { BadgeCartera, Card, PageHeader, Stat } from "@/components/ui";
 import { useRouter } from "next/navigation";
