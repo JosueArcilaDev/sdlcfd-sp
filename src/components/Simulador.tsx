@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { BuscadorLote } from "@/components/BuscadorLote";
 import { MiniUbicacion } from "@/components/docs";
 import { pmt, tablaAmortizacion, tasaEA, total } from "@/lib/finance";
 import { cop, num, parseMonto, pct } from "@/lib/format";
@@ -14,7 +15,7 @@ const obligacionDe = (l: Lote) => `MANZANA ${l.manzana} LOTE ${l.numero}`;
 /**
  * Réplica en pantalla de "PLANTILLA TABLA AMORTIZACION.xls" (hojas financiamiento + Hoja1).
  * Mismas entradas, mismas fórmulas y la columna "Abono extra" editable fila por fila.
- * La obligación se escoge de la lista de lotes de la etapa y trae su valor; `enFicha` la muestra bajo la ficha del lote.
+ * La obligación se busca entre los lotes de la etapa (escribiendo manzana y/o número) y trae su valor; `enFicha` la muestra bajo la ficha del lote.
  */
 
 export function Simulador({ loteInicial, enFicha = false }: { loteInicial?: string; enFicha?: boolean }) {
@@ -75,12 +76,7 @@ export function Simulador({ loteInicial, enFicha = false }: { loteInicial?: stri
       <div className="grid gap-6 xl:grid-cols-3">
         <Card title="Ingrese los datos">
           <div className="space-y-3">
-            <Field label="Obligación">
-              <select className={inputCls} value={loteId} onChange={(e) => elegir(e.target.value)}>
-                <option value="">— Escoge un lote —</option>
-                {opciones.map((l) => <option key={l.id} value={l.id}>Manzana {l.manzana} · Lote {l.numero} · {cop(l.precio)} · {s.estadoLote(l)}</option>)}
-              </select>
-            </Field>
+            <BuscadorLote label="Obligación" lotes={opciones} valor={loteId} onElegir={elegir} detalle={(l) => `${cop(l.precio)} · ${s.estadoLote(l)}`} />
             <div className="grid grid-cols-2 gap-3">
               <Field label="Tasa (mensual) %" hint={`Efectiva anual ${pct(tasaEA(t))}`}><input className={inputCls} value={tasa} onChange={(e) => setTasa(e.target.value)} /></Field>
               <Field label="Tiempo (meses)" hint={n % 12 === 0 && n ? `${n / 12} años` : undefined}><input className={inputCls} value={plazo} onChange={(e) => setPlazo(e.target.value)} /></Field>
