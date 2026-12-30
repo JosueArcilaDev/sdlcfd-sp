@@ -3,11 +3,11 @@
 import { useState, type ReactNode } from "react";
 import { Button, Modal } from "./ui";
 
-/** Etiqueta visible de las pantallas del Pro que todavía no tienen backend. */
+/** Etiqueta visible de las pantallas que todavía no tienen backend. */
 export function EtiquetaVistaPrevia({ entrega }: { entrega: 2 | 3 }) {
   return (
     <span className="inline-flex items-center gap-1 rounded-full border border-violet-300 bg-violet-50 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-violet-800">
-      Vista previa · Entrega {entrega}
+      En desarrollo
     </span>
   );
 }
@@ -24,7 +24,7 @@ export function PaginaVistaPrevia({ titulo, entrega, subtitulo, acciones, childr
         {acciones && <div className="flex flex-wrap gap-2">{acciones}</div>}
       </div>
       <p className="mb-5 rounded-lg border border-violet-200 bg-violet-50/60 px-4 py-2.5 text-xs text-violet-900">
-        Pantalla de muestra de la Entrega {entrega}: funciona con los datos de esta demostración, pero no guarda ni envía nada.
+        Pantalla de muestra: funciona con los datos de esta demostración, pero todavía no guarda ni envía nada.
       </p>
       {children}
     </>
@@ -46,7 +46,7 @@ export function Interruptor({ activo, onChange, etiqueta }: { activo: boolean; o
   );
 }
 
-/** Botón "Enviar al cliente" (Entrega 2) con confirmación simulada, para el recibo y la promesa. */
+/** Botón "Enviar al cliente" con confirmación simulada, para el recibo y la promesa. */
 export function EnviarAlCliente({ documento, correo, celular }: { documento: string; correo?: string; celular?: string }) {
   const [abierto, setAbierto] = useState(false);
   const [canales, setCanales] = useState({ correo: !!correo, whatsapp: !!celular });
@@ -67,7 +67,7 @@ export function EnviarAlCliente({ documento, correo, celular }: { documento: str
               {canales.correo && <li>Correo a {correo}: PDF adjunto con su consecutivo.</li>}
               {canales.whatsapp && <li>WhatsApp a {celular}: plantilla aprobada con el documento.</li>}
             </ul>
-            <p className="text-xs text-black/50">En la Entrega 2 el PDF se guarda con su hash y el mismo archivo se reenvía si se pide de nuevo.</p>
+            <p className="text-xs text-black/50">Cuando esté listo, el PDF se guarda con su hash y el mismo archivo se reenvía si se pide de nuevo.</p>
             <div className="flex justify-end"><Button onClick={cerrar}>Listo</Button></div>
           </div>
         ) : (

@@ -34,7 +34,7 @@ export default function ReportesPage() {
     <PaginaVistaPrevia
       titulo="Reportes"
       entrega={3}
-      subtitulo={`${s.proyecto.nombre} · calculados con los datos de la demostración · en la Entrega 3 todos se exportan a Excel`}
+      subtitulo={`${s.proyecto.nombre} · calculados con los datos de la demostración · más adelante todos se exportan a Excel`}
       acciones={<Link href="/reportes/intereses" className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">Informe de intereses →</Link>}
     >
       <div className="grid gap-6 lg:grid-cols-2">

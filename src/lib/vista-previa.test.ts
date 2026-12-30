@@ -3,7 +3,7 @@ import { resumen } from "./finance";
 import type { Cliente } from "./types";
 import { ventaPrueba } from "./venta-prueba";
 import {
-  aplicarPlantilla, archivoEjemplo, bandejaRecordatorios, carteraPorEdades, edadDe, extractoEjemplo, moraMensualDesdeIbc,
+  aplicarPlantilla, archivoEjemplo, bandejaRecordatorios, carteraPorEdades, edadDe, moraMensualDesdeIbc,
   recaudoPorMesYMedio, validarImportacion, ventasPorAsesor,
 } from "./vista-previa";
 
@@ -27,13 +27,6 @@ describe("vista previa", () => {
     expect(b.length).toBeGreaterThan(0);
     expect(b.every((m) => m.enviado <= HOY && m.valor > 0)).toBe(true);
     expect(b.some((m) => m.ventaId === "v2")).toBe(true);
-  });
-
-  it("extracto: las sugerencias usan valores de cuotas reales", () => {
-    const l = extractoEjemplo(ventas, cliente, HOY);
-    const alta = l.find((x) => x.coincidencia === "alta")!;
-    expect(alta.valor).toBe(alta.sugerencia!.valorCuota);
-    expect(l.some((x) => x.coincidencia === "sin sugerencia")).toBe(true);
   });
 
   it("tasa de mora: 1,5 × IBC efectivo anual pasado a mensual", () => {

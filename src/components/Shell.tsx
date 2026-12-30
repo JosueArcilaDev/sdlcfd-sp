@@ -29,10 +29,9 @@ const NAV: { href: string; label: string; icon: string; permiso?: Accion }[] = [
   { href: "/config/usuarios", label: "Usuarios", icon: "M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 004.6 15a1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.6a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z", permiso: "usuarios.gestionar" },
 ];
 
-/** Pantallas del Pro (Entregas 2 y 3) que solo existen como vista previa en la demostración. */
+/** Pantallas que todavía están en desarrollo y en la demostración solo funcionan como muestra. */
 const NAV_PRO: typeof NAV = [
   { href: "/pro/recordatorios", label: "Recordatorios de cobro", icon: "M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0", permiso: "pago.registrar" },
-  { href: "/pro/conciliacion", label: "Conciliación Davivienda", icon: "M3 10h18M5 10V20M19 10V20M9 10v10M15 10v10M2 20h20M12 3l9 5H3z", permiso: "pago.registrar" },
   { href: "/pro/tasa-mora", label: "Tasa de mora mensual", icon: "M19 5L5 19M6.5 9a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM17.5 20a2.5 2.5 0 100-5 2.5 2.5 0 000 5z", permiso: "pago.registrar" },
   { href: "/pro/plano", label: "Editor de plano / DXF", icon: "M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z", permiso: "lote.editar" },
   { href: "/pro/importar", label: "Importar ventas (Excel)", icon: "M12 3v12M7 10l5 5 5-5M5 21h14", permiso: "config.editar" },
@@ -136,7 +135,7 @@ export function Shell({ children }: { children: ReactNode }) {
           {NAV.filter((n) => !n.permiso || s.puede(n.permiso)).map(item)}
           {MODO_DEMO && (
             <>
-              <div className="px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-violet-700/80">Pro (vista previa)</div>
+              <div className="mx-3 my-2 border-t border-black/8" />
               {NAV_PRO.filter((n) => !n.permiso || s.puede(n.permiso)).map(item)}
             </>
           )}

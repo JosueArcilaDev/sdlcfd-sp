@@ -81,46 +81,6 @@ export function bandejaRecordatorios(ventas: Venta[], cliente: (id: string) => C
   return out.sort((a, b) => b.enviado.localeCompare(a.enviado) || a.cliente.localeCompare(b.cliente));
 }
 
-// ---------- conciliación Davivienda (E2) ----------
-
-export type Coincidencia = "alta" | "media" | "baja" | "sin sugerencia";
-
-export type LineaExtracto = {
-  id: string;
-  fecha: string;
-  descripcion: string;
-  referencia: string;
-  valor: number;
-  sugerencia?: { ventaId: string; codigo: string; cliente: string; cuota: string; valorCuota: number };
-  coincidencia: Coincidencia;
-  motivo: string;
-};
-
-/** Extracto de ejemplo con consignaciones que corresponden (o casi) a cuotas reales con saldo. */
-export function extractoEjemplo(ventas: Venta[], cliente: (id: string) => Cliente | undefined, hoy: string): LineaExtracto[] {
-  const candidatas = ventas
-    .flatMap((v) => cuotas(v).filter((q) => pendiente(q) > 0 && Math.abs(diasEntre(q.fecha, hoy)) <= 40).map((q) => ({ v, q })))
-    .sort((a, b) => a.q.fecha.localeCompare(b.q.fecha))
-    .slice(0, 7);
-  const lineas: LineaExtracto[] = candidatas.map(({ v, q }, i) => {
-    const c = cliente(v.clienteId);
-    const doc = (c?.documento ?? "").replace(/\D/g, "");
-    const sug = { ventaId: v.id, codigo: v.codigo, cliente: c?.nombre ?? "—", cuota: etiquetaCuota(q), valorCuota: pendiente(q) };
-    const fecha = addDays(hoy, -((i * 3) % 12) - 1);
-    const tipo = i % 3;
-    if (tipo === 0) {
-      return { id: `l${i}`, fecha, descripcion: `CONSIGNACION CORRESPONSAL CC ${doc}`, referencia: doc, valor: pendiente(q), sugerencia: sug, coincidencia: "alta", motivo: "Cédula del cliente en la descripción y valor igual a la cuota" };
-    }
-    if (tipo === 1) {
-      return { id: `l${i}`, fecha, descripcion: `TRANSFERENCIA PSE ${(c?.nombre ?? "").split(" ")[0].toUpperCase()}`, referencia: `PSE${hash(v.id) % 1_000_000}`, valor: pendiente(q), sugerencia: sug, coincidencia: "media", motivo: "Valor igual a la cuota exigible" };
-    }
-    const valor = Math.round((pendiente(q) * 0.97) / 1000) * 1000;
-    return { id: `l${i}`, fecha, descripcion: "CONSIGNACION EFECTIVO OFICINA TULUA", referencia: `${hash(q.etiqueta + v.id) % 100_000}`, valor, sugerencia: sug, coincidencia: "baja", motivo: "Valor y fecha cercanos a una cuota" };
-  });
-  lineas.push({ id: "lx", fecha: addDays(hoy, -2), descripcion: "ABONO INTERESES AHORROS", referencia: "", valor: 1_843, coincidencia: "sin sugerencia", motivo: "No corresponde a ninguna venta" });
-  return lineas.sort((a, b) => b.fecha.localeCompare(a.fecha));
-}
-
 // ---------- tasa de mora (E2) ----------
 
 /** Tasa de mora mensual desde el IBC efectivo anual: mora EA = 1,5 × IBC; mensual = (1 + EA)^(1/12) − 1. */

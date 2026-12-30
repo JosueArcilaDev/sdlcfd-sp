@@ -139,7 +139,7 @@ export default function EditorPlanoPage() {
               <Button variant="secondary" className="w-full" disabled={faltan.length > 0} onClick={() => setPublicado(true)}>
                 Publicar plano {faltan.length > 0 && `(faltan ${faltan.length})`}
               </Button>
-              {publicado && <p role="status" className="mt-2 text-xs text-emerald-800">Simulado: en la Entrega 3 este plano reemplaza el del proyecto y crea los lotes nuevos.</p>}
+              {publicado && <p role="status" className="mt-2 text-xs text-emerald-800">Simulado: cuando esté listo, este plano reemplaza el del proyecto y crea los lotes nuevos.</p>}
             </div>
           </Card>
         </div>
