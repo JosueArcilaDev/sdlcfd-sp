@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { abonoExtra, aplicarPago, resumen } from "./finance";
-import { csvInforme, filaIntereses, informeIntereses } from "./informe-intereses";
+import { abonoExtra, aplicarPago, refinanciar, resumen } from "./finance";
+import { COLUMNAS_INTERESES, csvInforme, filaIntereses, informeIntereses } from "./informe-intereses";
 import { ventaPrueba } from "./venta-prueba";
 import type { Venta } from "./types";
 
@@ -104,11 +104,43 @@ describe("csvInforme", () => {
     const inf = informeIntereses(ventas.slice(0, 2), HOY, MORA, { tipo: "todos" });
     const csv = csvInforme(inf, (id) => (id === "c1" ? "Ana; Pérez" : "Beto"));
     const lineas = csv.split("\r\n");
-    expect(lineas[0]).toMatch(/^Promesa;Cliente;Lote\(s\);Manzana;Intereses corrientes pactados;/);
+    expect(lineas[0]).toMatch(/^Promesa;Cliente;Lote\(s\);Manzana;Valor del lote;Refinanciaciones;Intereses corrientes pactados;/);
     expect(lineas).toHaveLength(6); // cabecera + 2 ventas + total + 2 subtotales (G y R)
     expect(lineas.some((l) => l.includes('"Ana; Pérez"'))).toBe(true);
     expect(lineas[3]).toMatch(/^TOTAL;/);
     expect(lineas[3]).toContain(String(inf.totales.interesPactado));
     expect(lineas.slice(4).map((l) => l.split(";")[0])).toEqual(["Subtotal manzana G", "Subtotal manzana R"]);
+  });
+});
+
+describe("valor del lote y refinanciaciones (ítem 7)", () => {
+  it("valor del lote = precio − descuento, primero en las columnas y en los totales", () => {
+    const v = { ...alDia, descuento: 2_000_000 };
+    expect(filaIntereses(v, HOY, MORA).valorLote).toBe(60_000_000);
+    const inf = informeIntereses([v, enMora], HOY, MORA, { tipo: "todos" });
+    expect(inf.totales.valorLote).toBe(60_000_000 + 62_000_000);
+    expect(COLUMNAS_INTERESES[0]).toEqual(["valorLote", "Valor del lote"]);
+  });
+
+  it("cuenta las refinanciaciones de la venta", () => {
+    const v: Venta = { ...alDia, eventos: [
+      { fecha: "2025-01-10", tipo: "venta", descripcion: "Venta" },
+      { fecha: "2025-05-10", tipo: "refinanciacion", descripcion: "Otrosí 1" },
+      { fecha: "2025-07-10", tipo: "refinanciacion", descripcion: "Otrosí 2" },
+    ] };
+    expect(filaIntereses(v, HOY, MORA).refinanciaciones).toBe(2);
+    expect(filaIntereses(alDia, HOY, MORA).refinanciaciones).toBe(0);
+  });
+
+  it("pactado al día con la refinanciación: lo pagado en 10 cuotas al 1,7 % + el interés del plan nuevo al 1,5 % a 60 meses", () => {
+    const v = ventaPrueba({ id: "rf", precio: 62_000_000, inicial: 15_000_000, tasa: 0.017, plazo: 72, cuotasPagadas: 10 });
+    expect(v.montoCredito).toBe(47_000_000);
+    const decima = v.plan[9];
+    const { plan } = refinanciar(v.plan, { tasaMensual: 0.015, plazo: 60, fechaDesembolso: decima.fecha, capitalizarIntereses: false, hoy: decima.fecha });
+    const refinanciada = { ...v, plan };
+    const pagado10 = v.plan.slice(0, 10).reduce((s, c) => s + c.interes, 0);
+    const nuevo = plan.slice(10).reduce((s, c) => s + c.interes, 0);
+    expect(plan.slice(10)).toHaveLength(60);
+    expect(filaIntereses(refinanciada, decima.fecha, MORA).interesPactado).toBe(pagado10 + nuevo);
   });
 });

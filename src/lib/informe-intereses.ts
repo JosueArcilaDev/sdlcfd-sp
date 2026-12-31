@@ -2,7 +2,8 @@
  * Informe de intereses por venta/lote: corrientes pactados, pagados y pendientes, y de mora causados y pagados.
  * Funciones puras sobre las `Venta` de la foto de la UI, calculadas con el motor; cuadran con `resumen()`.
  *
- *   pactados   = Σ interés de las cuotas del plan vigente
+ *   valor del lote = precio − descuento;  refinanciaciones = eventos de refinanciación (otrosí)
+ *   pactados   = Σ interés de las cuotas del plan vigente (las cerradas antes de una refinanciación conservan lo pagado)
  *   pagados    = Σ min(interés, lo pagado de la cuota sin el abono extra)   (los pagos van primero a intereses)
  *   pendientes = pactados − pagados = interesVencido + interesesFuturos de resumen()
  *   mora causada (a hoy, sin pagar) = resumen().moraCausada;  mora pagada = Σ moraPagada
@@ -14,6 +15,10 @@ import type { Venta } from "./types";
 export type FiltroIntereses = { tipo: "todos" } | { tipo: "manzana"; manzana: string } | { tipo: "lote"; loteId: string };
 
 export type Montos = {
+  /** Precio de venta menos descuento (de la venta completa si tiene varios lotes). */
+  valorLote: number;
+  /** Número de refinanciaciones (otrosí) de la venta. */
+  refinanciaciones: number;
   interesPactado: number;
   interesPagado: number;
   interesPendiente: number;
@@ -32,7 +37,7 @@ export type InformeIntereses = {
   porManzana: { manzana: string; ventas: number; totales: Montos }[];
 };
 
-const CEROS: Montos = { interesPactado: 0, interesPagado: 0, interesPendiente: 0, moraCausada: 0, moraPagada: 0, capitalPagado: 0, saldoCapital: 0 };
+const CEROS: Montos = { valorLote: 0, refinanciaciones: 0, interesPactado: 0, interesPagado: 0, interesPendiente: 0, moraCausada: 0, moraPagada: 0, capitalPagado: 0, saldoCapital: 0 };
 const CLAVES = Object.keys(CEROS) as (keyof Montos)[];
 
 /** Manzana de un código de lote "R-16" → "R". */
@@ -56,6 +61,8 @@ export function filaIntereses(v: Venta, hoy: string, tasaMoraMensual: number): F
     clienteId: v.clienteId,
     loteIds: v.loteIds,
     manzana: manzanaDe(v.loteIds[0] ?? ""),
+    valorLote: v.precio - v.descuento,
+    refinanciaciones: v.eventos.filter((e) => e.tipo === "refinanciacion").length,
     interesPactado,
     interesPagado,
     interesPendiente: interesPactado - interesPagado,
@@ -94,6 +101,8 @@ export function informeIntereses(ventas: Venta[], hoy: string, tasaMoraMensual: 
 }
 
 export const COLUMNAS_INTERESES: [keyof Montos, string][] = [
+  ["valorLote", "Valor del lote"],
+  ["refinanciaciones", "Refinanciaciones"],
   ["interesPactado", "Intereses corrientes pactados"],
   ["interesPagado", "Intereses corrientes pagados"],
   ["interesPendiente", "Intereses corrientes pendientes"],

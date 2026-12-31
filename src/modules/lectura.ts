@@ -129,6 +129,11 @@ async function construirVentas(db: Db, filas: VentaRow[]): Promise<Venta[]> {
       gastosAdmin: v.gastosAdmin,
       pagos: pagosUi,
       eventos,
+      planes: versiones.map(({ version: pv, filas: fs }) => ({
+        version: pv.version, motivo: pv.motivo, fecha: hoyBogota(pv.creadoAt), otrosi: pv.otrosiNumero, descripcion: pv.descripcion,
+        tasaMensual: pv.tasaMensual, plazo: pv.plazo, cuotaFija: pv.cuotaFija, fechaDesembolso: pv.fechaDesembolso, montoBase: pv.montoBase,
+        interesPactado: fs.reduce((s, c) => s + c.interes, 0), vigente: pv.vigente,
+      })),
       ...(firmadaPorVenta.has(v.id) ? { promesaFirmadaId: firmadaPorVenta.get(v.id) } : {}),
       ...(nombreAsesor.has(v.asesorId) ? { asesor: nombreAsesor.get(v.asesorId) } : {}),
     };

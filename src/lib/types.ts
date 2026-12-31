@@ -84,6 +84,24 @@ export interface EventoVenta {
   planAnterior?: Cuota[];
 }
 
+/** Una versión del plan de pagos (la de la venta, y una nueva por cada abono extra, refinanciación o reverso). */
+export interface PlanVenta {
+  version: number;
+  motivo: "venta" | "abono_extra" | "refinanciacion" | "reverso";
+  /** Día (Bogotá) en que se creó la versión. */
+  fecha: string;
+  otrosi: string | null;
+  descripcion: string;
+  tasaMensual: number;
+  plazo: number;
+  cuotaFija: number;
+  fechaDesembolso: string;
+  montoBase: number;
+  /** Suma de los intereses de las cuotas de esta versión. */
+  interesPactado: number;
+  vigente: boolean;
+}
+
 export interface Venta {
   id: string;
   codigo: string;
@@ -105,6 +123,8 @@ export interface Venta {
   gastosAdmin: number;
   pagos: Pago[];
   eventos: EventoVenta[];
+  /** Versiones del plan, de la primera a la vigente. */
+  planes: PlanVenta[];
   /** Promesa firmada escaneada (archivo subido) vigente. */
   promesaFirmadaId?: string;
   /** Nombre del asesor que firmó la venta (si se conoce). */

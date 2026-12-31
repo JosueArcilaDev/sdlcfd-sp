@@ -34,7 +34,7 @@ export function DocPage({ children, volver, titulo, acciones }: { children: Reac
 }
 
 // eslint-disable-next-line @next/next/no-img-element
-const Logo = ({ className = "w-48" }: { className?: string }) => <img src="/santa-providencia-logo.png" alt="Constructora Santa Providencia S.A.S." className={className} />;
+export const Logo = ({ className = "w-48" }: { className?: string }) => <img src="/santa-providencia-logo.png" alt="Constructora Santa Providencia S.A.S." className={className} />;
 
 const Rule = () => <div className="my-2 border-t border-black" />;
 
