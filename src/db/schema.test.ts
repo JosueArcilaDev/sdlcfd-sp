@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { crearDbPrueba } from "./test";
 import { proyectoMin, loteMin } from "./fixtures";
-import { cliente, lote, proyecto, separacion, venta, ventaLote } from "./schema";
+import { cliente, documento, lote, proyecto, separacion, venta, ventaLote } from "./schema";
 
 async function base() {
   const db = await crearDbPrueba();
@@ -45,5 +45,19 @@ describe("esquema", () => {
     );
     expect(l2.area).toBe(123.5);
     expect(l2.precio).toBe(30_000_000);
+  });
+  it("documentos subidos: tipos nuevos, origen por defecto «generado» y datos del archivo", async () => {
+    const { db, p, c } = await base();
+    const [v] = await db.insert(venta).values({ proyectoId: p.id, clienteId: c.id, asesorId: "u1", fecha: "2026-01-01", precio: 1, modelo: "contado", codigo: "V-9" }).returning();
+    const [subido] = await db
+      .insert(documento)
+      .values({ tipo: "promesa_firmada", numero: "V-9-FIRMADA-1", ventaId: v.id, origen: "subido", nombreArchivo: "firmada.pdf", mime: "application/pdf", tamano: 1000, subidoPor: "u1" })
+      .returning();
+    expect(subido.origen).toBe("subido");
+    expect(subido.tamano).toBe(1000);
+    const [generado] = await db.insert(documento).values({ tipo: "recibo", numero: "R-1", ventaId: v.id }).returning();
+    expect(generado.origen).toBe("generado");
+    await expect(db.insert(documento).values({ tipo: "otro" as "recibo", numero: "X", ventaId: v.id })).rejects.toThrow();
+    await expect(db.insert(documento).values({ tipo: "recibo", numero: "Y", ventaId: v.id, origen: "raro" as "subido" })).rejects.toThrow();
   });
 });

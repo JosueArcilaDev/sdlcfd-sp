@@ -297,7 +297,7 @@ export const documento = pgTable(
   "documento",
   {
     id: id(),
-    tipo: text().$type<"recibo" | "promesa" | "tabla" | "otrosi">().notNull(),
+    tipo: text().$type<"recibo" | "promesa" | "tabla" | "otrosi" | "soporte_pago" | "promesa_firmada">().notNull(),
     numero: text().notNull(),
     ventaId: uuid().notNull().references(() => venta.id),
     pagoId: uuid().references(() => pago.id),
@@ -305,9 +305,18 @@ export const documento = pgTable(
     sha256: text(),
     generadoAt: timestamp({ withTimezone: true }),
     anulado: boolean().notNull().default(false),
+    /** generado = PDF que arma la app; subido = archivo que sube el usuario (voucher, promesa firmada). */
+    origen: text().$type<"generado" | "subido">().notNull().default("generado"),
+    nombreArchivo: text(),
+    mime: text(),
+    tamano: integer(),
+    subidoPor: text(),
     creadoAt: creadoAt(),
   },
-  (t) => [check("documento_tipo_ck", sql`${t.tipo} in ('recibo','promesa','tabla','otrosi')`)],
+  (t) => [
+    check("documento_tipo_ck", sql`${t.tipo} in ('recibo','promesa','tabla','otrosi','soporte_pago','promesa_firmada')`),
+    check("documento_origen_ck", sql`${t.origen} in ('generado','subido')`),
+  ],
 );
 
 export const bitacora = pgTable("bitacora", {
