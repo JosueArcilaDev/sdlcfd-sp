@@ -18,7 +18,7 @@ export default function Lotes() {
 
   return (
     <>
-      <PageHeader title="Lotes" subtitle={`${s.proyecto.nombre}${nombreEtapa ? ` · ${nombreEtapa}` : ""} · ${s.lotesEtapa.length} lotes · matrícula global ${s.proyecto.matriculaGlobal}`} actions={<Link href="/lotes/informe" className="rounded-lg border border-black/15 bg-white px-4 py-2 text-sm font-semibold hover:bg-black/5">Informe por etapa</Link>} />
+      <PageHeader title="Lotes" subtitle={`${s.proyecto.nombre}${nombreEtapa ? ` · ${nombreEtapa}` : ""} · ${s.lotesEtapa.length} lotes · matrícula global ${s.proyecto.matriculaGlobal}`} actions={<><Link href="/simulador" className="rounded-lg border border-black/15 bg-white px-4 py-2 text-sm font-semibold hover:bg-black/5">Tabla de amortización</Link><Link href="/lotes/informe" className="rounded-lg border border-black/15 bg-white px-4 py-2 text-sm font-semibold hover:bg-black/5">Informe por etapa</Link></>} />
       <Card>
         <div className="mb-4 flex flex-wrap gap-3">
           <select className={`${inputCls} max-w-48`} value={mz} onChange={(e) => setMz(e.target.value)}>
@@ -55,7 +55,13 @@ export default function Lotes() {
                     <td className="text-right font-semibold">{cop(l.precio)}</td>
                     <td className="pl-4"><BadgeLote estado={s.estadoLote(l)} /></td>
                     <td>{cli ? (v ? <Link href={`/ventas/${v.id}`} className="hover:underline">{cli.nombre}</Link> : cli.nombre) : sep ? <span className="text-black/50">Separado (otro asesor)</span> : <span className="text-black/30">—</span>}</td>
-                    <td className="text-right"><Link href={`/lotes/${l.id}/ficha`} className="text-xs font-semibold text-brand-700 hover:underline">Ficha</Link>{s.puede("lote.editar") && <Link href={`/lotes/${l.id}/editar`} className="ml-3 text-xs font-semibold text-brand-700 hover:underline">Editar</Link>}</td>
+                    <td className="whitespace-nowrap text-right text-xs font-semibold text-brand-700 [&>a]:ml-3 [&>a]:hover:underline">
+                      <Link href={`/lotes/${l.id}/ficha`}>Ficha</Link>
+                      <Link href={`/lotes/${l.id}/ficha#tabla`}>Tabla</Link>
+                      {v && <Link href={`/ventas/${v.id}/promesa`}>Promesa</Link>}
+                      {s.estadoLote(l) === "disponible" && s.puede("vender") && <Link href={`/ventas/nueva?lote=${l.id}`} className="rounded-md bg-brand-500 px-2 py-1 text-white hover:bg-brand-600">Nueva promesa</Link>}
+                      {s.puede("lote.editar") && <Link href={`/lotes/${l.id}/editar`}>Editar</Link>}
+                    </td>
                   </tr>
                 );
               })}

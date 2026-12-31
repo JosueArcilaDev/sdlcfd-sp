@@ -16,7 +16,7 @@ export default function Ficha() {
       <FichaLoteDoc lote={lote} precio={s.estadoLote(lote) === "disponible" ? lote.precio : undefined} />
     </DocPage>
     {/* La tabla del lote, lista para llenar; no sale al imprimir la ficha. */}
-    <div className="no-print"><Simulador key={lote.id} loteInicial={lote.id} enFicha /></div>
+    <div id="tabla" className="no-print scroll-mt-20"><Simulador key={lote.id} loteInicial={lote.id} enFicha /></div>
     </>
   );
 }
