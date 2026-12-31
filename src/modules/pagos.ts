@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { aplicacion, cuota, documento, pago, planVersion, proyecto, venta } from "../db/schema";
+import { aplicacion, cuota, documento, pago, pagoMedio, planVersion, proyecto, venta } from "../db/schema";
 import type { Db } from "../db/schema";
 import { abonoExtra, aplicarPago, resumen, type Cuota } from "../lib/finance";
 import { armarCuotas, desglosarAplicacion, type FilaAplicacion, type FilaCuota } from "../lib/finance/aplicaciones";
@@ -14,15 +14,42 @@ import { crearVersion, cuotasVenta, planVigente } from "./plan";
 
 const fechaIso = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "debe ser AAAA-MM-DD");
 
-const PagoSchema = z.object({
-  ventaId: z.string().uuid(),
-  monto: z.number().int().positive(),
-  fecha: fechaIso,
-  medio: z.enum(["efectivo", "transferencia", "consignacion"]),
-  hoy: fechaIso,
-  claveIdempotencia: z.string().uuid(),
-});
-export type PagoInput = z.infer<typeof PagoSchema>;
+const MedioSchema = z.enum(["efectivo", "transferencia", "consignacion"]);
+export type Medio = z.infer<typeof MedioSchema>;
+const ParteSchema = z.object({ medio: MedioSchema, monto: z.number().int().positive(), referencia: z.string().trim().max(120).optional() });
+export type PartePago = z.infer<typeof ParteSchema>;
+
+/** Un medio (`medio`) o el desglose (`medios`, 1 o 2 partes: efectivo + transferencia o consignación). */
+const PagoSchema = z
+  .object({
+    ventaId: z.string().uuid(),
+    monto: z.number().int().positive(),
+    fecha: fechaIso,
+    medio: MedioSchema.optional(),
+    medios: z.array(ParteSchema).min(1).max(2).optional(),
+    hoy: fechaIso,
+    claveIdempotencia: z.string().uuid(),
+  })
+  .refine((p) => p.medio || p.medios, { message: "falta el medio de pago", path: ["medio"] });
+export type PagoInput = z.input<typeof PagoSchema>;
+
+/** Partes del pago validadas: suman el monto y, si son dos, una es efectivo y la otra no. */
+export function partesDelPago(monto: number, medio: Medio | undefined, medios: PartePago[] | undefined): PartePago[] {
+  const partes = medios ?? [{ medio: medio!, monto }];
+  if (partes.length === 2 && !(partes.some((p) => p.medio === "efectivo") && partes.some((p) => p.medio !== "efectivo"))) {
+    throw new ErrorNegocio("Un pago mixto es efectivo más transferencia o consignación");
+  }
+  if (partes.reduce((s, p) => s + p.monto, 0) !== monto) throw new ErrorNegocio(`Las partes del pago deben sumar ${cop(monto)}`);
+  return partes;
+}
+
+/** Medio que se guarda en `pago.medio`: el único, o "mixto". */
+export const medioDe = (partes: PartePago[]) => (partes.length === 1 ? partes[0].medio : "mixto");
+
+/** Guarda el desglose del pago en `pago_medio`. */
+export async function insertarMedios(tx: Db, pagoId: string, partes: PartePago[]) {
+  await tx.insert(pagoMedio).values(partes.map((p) => ({ pagoId, medio: p.medio, monto: p.monto, referencia: p.referencia || null })));
+}
 
 const ReversoSchema = z.object({
   pagoId: z.string().uuid(),
@@ -32,7 +59,7 @@ const ReversoSchema = z.object({
 export type ReversoInput = z.infer<typeof ReversoSchema>;
 
 type Resultado = { pagoId: string; recibo: string };
-type DatosPago = z.infer<typeof PagoSchema>;
+type DatosPago = z.infer<typeof PagoSchema> & { partes: PartePago[] };
 
 async function pagoPorClave(db: Db, clave: string): Promise<Resultado | undefined> {
   const [p] = await db.select({ pagoId: pago.id, recibo: pago.recibo }).from(pago).where(eq(pago.claveIdempotencia, clave));
@@ -52,12 +79,13 @@ async function conPago(
   db: Db,
   actor: Actor,
   accion: string,
-  input: DatosPago,
+  input: PagoInput,
   fn: (tx: Db, d: DatosPago) => Promise<{ resultado: Resultado; despues: unknown }>,
 ): Promise<Resultado> {
   exigir(actor, "pago.registrar");
-  const d = validar(PagoSchema, input);
-  if (d.fecha > d.hoy) throw new ErrorNegocio("La fecha del pago no puede ser futura");
+  const v = validar(PagoSchema, input);
+  if (v.fecha > v.hoy) throw new ErrorNegocio("La fecha del pago no puede ser futura");
+  const d: DatosPago = { ...v, partes: partesDelPago(v.monto, v.medio, v.medios) };
   const existente = await pagoPorClave(db, d.claveIdempotencia);
   if (existente) return existente;
   try {
@@ -86,10 +114,11 @@ async function insertarPago(
   const [p] = await tx
     .insert(pago)
     .values({
-      ventaId: d.ventaId, recibo, fecha: d.fecha, monto: d.monto, medio: d.medio, origen: "manual", estado: "vigente",
+      ventaId: d.ventaId, recibo, fecha: d.fecha, monto: d.monto, medio: medioDe(d.partes), origen: "manual", estado: "vigente",
       claveIdempotencia: d.claveIdempotencia, creadoPor: actor.usuarioId, ...datos,
     })
     .returning({ id: pago.id });
+  await insertarMedios(tx, p.id, d.partes);
   if (aps.length) await tx.insert(aplicacion).values(aps.map((a) => ({ ...a, pagoId: p.id, ventaId: d.ventaId })));
   await tx.insert(documento).values({ tipo: "recibo", numero: recibo, ventaId: d.ventaId, pagoId: p.id });
   return { pagoId: p.id, recibo };
@@ -223,6 +252,8 @@ export async function reversarPago(db: Db, actor: Actor, input: ReversoInput): P
         claveIdempotencia: randomUUID(), aplicadoA, creadoPor: actor.usuarioId,
       })
       .returning({ id: pago.id });
+    const medios = await tx.select({ medio: pagoMedio.medio, monto: pagoMedio.monto, referencia: pagoMedio.referencia }).from(pagoMedio).where(eq(pagoMedio.pagoId, orig.id));
+    await insertarMedios(tx, rev.id, medios.map((m) => ({ ...m, referencia: m.referencia ?? undefined })));
     const aps = await tx
       .select({ cuotaEtiqueta: aplicacion.cuotaEtiqueta, concepto: aplicacion.concepto, valor: aplicacion.valor })
       .from(aplicacion)

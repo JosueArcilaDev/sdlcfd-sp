@@ -94,6 +94,12 @@ export async function confirmarSubida(db: Db, actor: Actor, almacen: Almacen, do
         eq(documento.ventaId, d.ventaId), eq(documento.tipo, "promesa_firmada"), isNotNull(documento.generadoAt), ne(documento.id, d.id),
       ));
     }
+    if (d.tipo === "soporte_pago" && d.pagoId) {
+      // Un voucher nuevo del mismo pago reemplaza al anterior, que se conserva anulado.
+      await tx.update(documento).set({ anulado: true }).where(and(
+        eq(documento.pagoId, d.pagoId), eq(documento.tipo, "soporte_pago"), isNotNull(documento.generadoAt), ne(documento.id, d.id),
+      ));
+    }
     await tx.update(documento).set({ sha256, generadoAt: new Date() }).where(eq(documento.id, d.id));
     return { resultado: undefined, entidadId: d.id, despues: { tipo: d.tipo, numero: d.numero, ventaId: d.ventaId, nombre: d.nombreArchivo, tamano: d.tamano } };
   });

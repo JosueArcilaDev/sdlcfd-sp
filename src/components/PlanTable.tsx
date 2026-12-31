@@ -4,6 +4,8 @@ import { useEffect, useRef } from "react";
 import { estadoCuota, total, type Cuota } from "@/lib/finance";
 import { cop, num, parseMonto, partesFecha } from "@/lib/format";
 import { useStore } from "@/lib/store";
+import { faltaVoucher, textoMedios } from "@/lib/medios-pago";
+import type { Pago } from "@/lib/types";
 import { BadgeCuota } from "./ui";
 
 /**
@@ -18,6 +20,8 @@ export function PlanTable({
   conEstado = true,
   maxHeight = "30rem",
   onExtra,
+  pagos,
+  ventaId,
 }: {
   plan: Cuota[];
   iniciales?: Cuota[];
@@ -26,7 +30,12 @@ export function PlanTable({
   conEstado?: boolean;
   maxHeight?: string;
   onExtra?: (n: number, valor: number) => void; // columna "Abono extra" editable (simulador)
+  /** Pagos de la venta: agrega la columna "Medio de pago" con los pagos que tocaron cada cuota. */
+  pagos?: Pago[];
+  ventaId?: string;
 }) {
+  const conMedio = conEstado && !!pagos;
+  const pagosDe = (etiqueta: string) => (pagos ?? []).filter((p) => p.estado === "vigente" && p.tipo !== "reverso" && p.cuotas?.includes(etiqueta));
   const { hoy } = useStore();
   const ref = useRef<HTMLDivElement>(null);
   const filas = [...iniciales, ...plan];
@@ -65,6 +74,7 @@ export function PlanTable({
             <th className="px-3 py-2 text-right">Total cuota</th>
             {conEstado && <th className="px-3 py-2 text-right">Pagado</th>}
             {conEstado && <th className="px-3 py-2 text-left">Estado</th>}
+            {conMedio && <th className="px-3 py-2 text-left">Medio de pago</th>}
           </tr>
         </thead>
         <tbody>
@@ -73,7 +83,7 @@ export function PlanTable({
               <td className="px-3 py-1.5">0</td>
               <Fecha iso={fechaDesembolso} />
               <td className="px-3 py-1.5 text-right">{cop(montoInicial)}</td>
-              <td colSpan={conEstado ? 6 : 4} className="px-3 py-1.5 text-xs font-normal text-black/50">Desembolso del crédito</td>
+              <td colSpan={conEstado ? (conMedio ? 7 : 6) : 4} className="px-3 py-1.5 text-xs font-normal text-black/50">Desembolso del crédito</td>
             </tr>
           )}
           {filas.map((c) => {
@@ -108,6 +118,18 @@ export function PlanTable({
                     <BadgeCuota estado={e} />
                   </td>
                 )}
+                {conMedio && (
+                  <td className="px-3 py-1.5 text-xs">
+                    {pagosDe(c.etiqueta).map((p) => (
+                      <div key={p.id} className="whitespace-nowrap">
+                        {textoMedios(p)}{" "}
+                        <a className="font-semibold text-brand-700 hover:underline" href={`/ventas/${ventaId}/recibo/${p.id}`}>{p.recibo}</a>
+                        {p.voucherId && <> · <a className="font-semibold text-brand-700 hover:underline" href={`/api/documentos/${p.voucherId}`} target="_blank" rel="noreferrer">Voucher</a></>}
+                        {faltaVoucher(p) && <span className="ml-1 font-bold text-red-700">· Falta voucher</span>}
+                      </div>
+                    ))}
+                  </td>
+                )}
               </tr>
             );
           })}
@@ -123,6 +145,7 @@ export function PlanTable({
             <td className="px-3 py-2 text-right">{cop(total(filas, "valor"))}</td>
             {conEstado && <td className="px-3 py-2 text-right">{cop(total(filas, "pagado"))}</td>}
             {conEstado && <td />}
+            {conMedio && <td />}
           </tr>
         </tfoot>
       </table>

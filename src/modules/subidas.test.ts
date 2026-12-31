@@ -7,6 +7,7 @@ import type { Almacen } from "../server/almacen";
 import { ErrorNegocio, NoEncontrado, SinPermiso, type Actor } from "./comun";
 import { registrarPago } from "./pagos";
 import { confirmarSubida, guardarSubidaLocal, pedirSubida, TAMANO_MAX_SUBIDA } from "./subidas";
+import { cargarVenta } from "./lectura";
 import { crearVenta } from "./ventas";
 
 const asesor: Actor = { usuarioId: "asesor-a", rol: "asesor" };
@@ -156,5 +157,53 @@ describe("guardarSubidaLocal", () => {
     await guardarSubidaLocal(db, cartera, a, r.documentoId, pdf());
     await confirmarSubida(db, cartera, a, r.documentoId);
     await expect(guardarSubidaLocal(db, cartera, a, r.documentoId, pdf())).rejects.toThrow(NoEncontrado);
+  });
+});
+
+describe("vouchers y promesa firmada en la lectura", () => {
+  const subirA = async (db: Awaited<ReturnType<typeof escenario>>["db"], a: ReturnType<typeof memoria>, input: Parameters<typeof pedirSubida>[3]) => {
+    const r = await pedirSubida(db, cartera, a, input);
+    await a.put(`subidos/${input.ventaId}/${input.tipo}/${r.documentoId}.pdf`, pdf(), "application/pdf");
+    await confirmarSubida(db, cartera, a, r.documentoId);
+    return r.documentoId;
+  };
+
+  it("el pago trae su desglose, sus cuotas y el voucher vigente; uno nuevo anula el anterior", async () => {
+    const { db, ventaId } = await escenario();
+    const a = memoria();
+    const { pagoId } = await registrarPago(db, cartera, {
+      ventaId, monto: 1_136_707, fecha: "2024-11-11", hoy: "2024-11-11", claveIdempotencia: uuid(),
+      medios: [{ medio: "efectivo", monto: 500_000 }, { medio: "transferencia", monto: 636_707 }],
+    });
+    const voucher = { ventaId, tipo: "soporte_pago" as const, pagoId, nombre: "v.pdf", mime: "application/pdf", tamano: 1000 };
+
+    // Pendiente (sin confirmar): todavía no cuenta.
+    await pedirSubida(db, cartera, a, voucher);
+    let p = (await cargarVenta(db, cartera, ventaId)).pagos.find((x) => x.id === pagoId)!;
+    expect(p).toMatchObject({ medio: "mixto", medios: [{ medio: "efectivo", monto: 500_000 }, { medio: "transferencia", monto: 636_707 }], cuotas: ["1"] });
+    expect(p.voucherId).toBeUndefined();
+    // El documentoId del pago sigue siendo el recibo, no el voucher.
+    const [recibo] = await db.select({ id: documento.id }).from(documento).where(and(eq(documento.pagoId, pagoId), eq(documento.tipo, "recibo")));
+    expect(p.documentoId).toBe(recibo.id);
+
+    const v1 = await subirA(db, a, voucher);
+    expect((await cargarVenta(db, cartera, ventaId)).pagos.find((x) => x.id === pagoId)!.voucherId).toBe(v1);
+    const v2 = await subirA(db, a, voucher);
+    p = (await cargarVenta(db, cartera, ventaId)).pagos.find((x) => x.id === pagoId)!;
+    expect(p.voucherId).toBe(v2);
+    expect((await db.select().from(documento).where(eq(documento.id, v1)))[0].anulado).toBe(true);
+  });
+
+  it("la venta trae la promesa firmada escaneada vigente", async () => {
+    const { db, ventaId } = await escenario();
+    const a = memoria();
+    expect((await cargarVenta(db, cartera, ventaId)).promesaFirmadaId).toBeUndefined();
+    await subirA(db, a, promesa(ventaId));
+    const d2 = await subirA(db, a, promesa(ventaId));
+    const v = await cargarVenta(db, cartera, ventaId);
+    expect(v.promesaFirmadaId).toBe(d2);
+    // La promesa generada sigue siendo documentoId.
+    const [gen] = await db.select({ id: documento.id }).from(documento).where(and(eq(documento.ventaId, ventaId), eq(documento.tipo, "promesa")));
+    expect(v.documentoId).toBe(gen.id);
   });
 });

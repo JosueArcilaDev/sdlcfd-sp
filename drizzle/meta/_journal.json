@@ -50,6 +50,13 @@
       "when": 1798679868822,
       "tag": "0006_documentos_subidos",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798682369289,
+      "tag": "0007_pago_medios",
+      "breakpoints": true
     }
   ]
 }

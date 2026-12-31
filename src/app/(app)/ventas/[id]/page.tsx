@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import { abonoExtra, aplicarPago, tasaEA, total, type Cuota } from "@/lib/finance";
 import { MODELO_LABEL, cop, fecha, num, parseMonto, pct } from "@/lib/format";
 import { ErrorForm, cuotasDe, describeLotes, useClaveIdempotencia, useEnvio, useStore } from "@/lib/store";
-import type { MedioPago, Pago, Venta } from "@/lib/types";
+import type { Pago, Venta } from "@/lib/types";
+import { faltaVoucher, textoMedios } from "@/lib/medios-pago";
+import { BotonSubir, Pendientes, subirVoucherDe, urlDocumento, useMedioPago } from "./medios";
 import { PlanTable } from "@/components/PlanTable";
 import { tituloRecibo } from "@/components/docs";
 import { BadgeCartera, Button, Card, Field, Modal, PageHeader, Stat, inputCls } from "@/components/ui";
@@ -62,6 +64,7 @@ function DetalleVenta() {
       />
 
       <PromesaFirmada venta={venta} />
+      <Pendientes venta={venta} onVerRecibos={() => setTab("recibos")} />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="Precio" value={cop(venta.precio - venta.descuento)} hint={`+ gastos administrativos ${cop(venta.gastosAdmin)}`} />
@@ -85,7 +88,7 @@ function DetalleVenta() {
             ))}
           </div>
           <div className="mt-4">
-            {tab === "plan" && <PlanTable plan={venta.plan} iniciales={venta.iniciales} montoInicial={venta.plan.length ? venta.montoCredito : undefined} fechaDesembolso={venta.fechaDesembolso} maxHeight="36rem" />}
+            {tab === "plan" && <PlanTable pagos={venta.pagos} ventaId={venta.id} plan={venta.plan} iniciales={venta.iniciales} montoInicial={venta.plan.length ? venta.montoCredito : undefined} fechaDesembolso={venta.fechaDesembolso} maxHeight="36rem" />}
 
             {tab === "recibos" && (
               <Card>
@@ -104,7 +107,14 @@ function DetalleVenta() {
                             <div className="text-xs text-black/45">{p.aplicadoA}{p.mora ? ` · mora ${cop(p.mora)}` : ""}</div>
                             {anulado && <span className="mt-0.5 inline-flex rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-700">ANULADO</span>}
                           </td>
-                          <td className="capitalize">{p.medio}</td>
+                          <td>
+                            <div>{textoMedios(p)}</div>
+                            {p.voucherId && <a className="text-xs font-semibold text-brand-700 hover:underline" href={urlDocumento(p.voucherId)} target="_blank" rel="noreferrer">Voucher</a>}
+                            {faltaVoucher(p) && <span className="inline-flex rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-700">Falta voucher</span>}
+                            {!reverso && !anulado && cobra && p.medio !== "efectivo" && (
+                              <div><BotonSubir destino={{ ventaId: venta.id, tipo: "soporte_pago", pagoId: p.id }} texto={p.voucherId ? "Cambiar voucher" : "Subir voucher"} etiqueta={`Subir voucher del recibo ${p.recibo}`} /></div>
+                            )}
+                          </td>
                           <td className={`text-right font-semibold ${anulado ? "line-through" : ""}`}>{reverso ? `−${cop(p.monto)}` : cop(p.monto)}</td>
                           <td className="space-x-3 text-right">
                             {!anulado && !reverso && s.puede("pago.reversar") && (
@@ -157,6 +167,7 @@ function DetalleVenta() {
           <Card title="Documentos">
             <div className="grid gap-2 text-sm">
               <Link href={`/ventas/${venta.id}/promesa`} className="rounded-lg border border-black/10 px-3 py-2 font-semibold hover:bg-brand-50">📄 Promesa de compraventa</Link>
+              {venta.promesaFirmadaId && <a href={urlDocumento(venta.promesaFirmadaId)} target="_blank" rel="noreferrer" className="rounded-lg border border-black/10 px-3 py-2 font-semibold hover:bg-brand-50">✍️ Promesa firmada (escaneada)</a>}
               {venta.plan.length > 0 && <Link href={`/ventas/${venta.id}/tabla`} className="rounded-lg border border-black/10 px-3 py-2 font-semibold hover:bg-brand-50">📊 Tabla de amortización</Link>}
               {venta.loteIds.map((l) => <Link key={l} href={`/lotes/${l}/ficha`} className="rounded-lg border border-black/10 px-3 py-2 font-semibold hover:bg-brand-50">📐 Ficha técnica {l}</Link>)}
             </div>
@@ -193,19 +204,23 @@ function Fila({ k, v, sub, strong, accent }: { k: string; v: string; sub?: strin
 
 function PagoModal({ open, venta, onClose, onDone }: { open: boolean; venta: Venta; onClose: () => void; onDone: () => void }) {
   const s = useStore();
+  const router = useRouter();
   const r = s.resumenVenta(venta);
   const sugerido = r.totalParaPonerseAlDia || (r.proximaCuota ? r.proximaCuota.valor - r.proximaCuota.pagado : 0);
   const [monto, setMonto] = useState("");
-  const [medio, setMedio] = useState<MedioPago>("efectivo");
   const valor = parseMonto(monto) || sugerido;
+  const m = useMedioPago(valor);
   const sim = useMemo(() => aplicarPago(cuotasDe(venta), valor, s.hoy, s.condiciones.tasaMoraMensual), [venta, valor, s.hoy, s.condiciones.tasaMoraMensual]);
   const [clave, renovarClave] = useClaveIdempotencia();
   const { pendiente, error, enviar } = useEnvio();
   const registrar = async () => {
-    const res = await enviar(() => s.dispatch({ type: "pagar", ventaId: venta.id, monto: valor, fecha: s.hoy, medio, claveIdempotencia: clave }));
+    const res = await enviar(() => s.dispatch({ type: "pagar", ventaId: venta.id, monto: valor, fecha: s.hoy, medios: m.partes, claveIdempotencia: clave }));
     if (!res.ok) return;
+    await subirVoucherDe(m.voucher, venta.id, res.id);
     renovarClave();
     setMonto("");
+    m.reiniciar();
+    router.refresh();
     onClose();
     onDone();
   };
@@ -220,14 +235,8 @@ function PagoModal({ open, venta, onClose, onDone }: { open: boolean; venta: Ven
             <>Próxima cuota: <b className="num">{cop(sugerido)}</b> el {r.proximaCuota && fecha(r.proximaCuota.fecha)}.</>
           )}
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Valor recibido"><input className={inputCls} placeholder={num(sugerido)} value={monto} onChange={(e) => setMonto(e.target.value)} /></Field>
-          <Field label="Medio de pago">
-            <select className={inputCls} value={medio} onChange={(e) => setMedio(e.target.value as MedioPago)}>
-              <option value="efectivo">Efectivo</option><option value="transferencia">Transferencia</option><option value="consignacion">Consignación</option>
-            </select>
-          </Field>
-        </div>
+        <Field label="Valor recibido"><input className={inputCls} placeholder={num(sugerido)} value={monto} onChange={(e) => setMonto(e.target.value)} /></Field>
+        {m.campos}
         <div className="rounded-lg border border-black/10 p-3">
           <div className="mb-1 text-xs font-semibold text-black/55">Aplicación según la promesa (cláusula TERCERA): primero intereses, luego capital</div>
           <dl className="num space-y-1">
@@ -241,7 +250,7 @@ function PagoModal({ open, venta, onClose, onDone }: { open: boolean; venta: Ven
         <ErrorForm error={error} />
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-          <Button disabled={pendiente || valor <= 0 || sim.sobrante > 0} onClick={registrar}>
+          <Button disabled={pendiente || valor <= 0 || sim.sobrante > 0 || !m.listo} onClick={registrar}>
             Registrar {cop(valor)}
           </Button>
         </div>
@@ -252,9 +261,10 @@ function PagoModal({ open, venta, onClose, onDone }: { open: boolean; venta: Ven
 
 function AbonoModal({ open, venta, onClose }: { open: boolean; venta: Venta; onClose: () => void }) {
   const s = useStore();
+  const router = useRouter();
   const [monto, setMonto] = useState("5.000.000");
-  const [medio, setMedio] = useState<MedioPago>("efectivo");
   const valor = parseMonto(monto);
+  const m = useMedioPago(valor);
   const r = s.resumenVenta(venta);
   const saldoCredito = venta.plan.reduce((a, c) => a + c.capital, 0) - venta.plan.reduce((a, c) => a + Math.min(c.capital, Math.max(0, c.pagado - c.abonoExtra - c.interes)), 0);
 
@@ -268,9 +278,12 @@ function AbonoModal({ open, venta, onClose }: { open: boolean; venta: Venta; onC
   const [clave, renovarClave] = useClaveIdempotencia();
   const { pendiente, error, enviar } = useEnvio();
   const aplicar = async () => {
-    const res = await enviar(() => s.dispatch({ type: "abonoExtra", ventaId: venta.id, monto: valor, fecha: s.hoy, medio, claveIdempotencia: clave }));
+    const res = await enviar(() => s.dispatch({ type: "abonoExtra", ventaId: venta.id, monto: valor, fecha: s.hoy, medios: m.partes, claveIdempotencia: clave }));
     if (!res.ok) return;
+    await subirVoucherDe(m.voucher, venta.id, res.id);
     renovarClave();
+    m.reiniciar();
+    router.refresh();
     onClose();
   };
 
@@ -282,11 +295,7 @@ function AbonoModal({ open, venta, onClose }: { open: boolean; venta: Venta; onC
         <div className="grid gap-4 md:grid-cols-[1fr_2fr]">
           <div className="space-y-3">
             <Field label="Valor del abono extra" hint={`Saldo del crédito: ${cop(saldoCredito)}`}><input className={inputCls} value={monto} onChange={(e) => setMonto(e.target.value)} /></Field>
-            <Field label="Medio de pago">
-              <select className={inputCls} value={medio} onChange={(e) => setMedio(e.target.value as MedioPago)}>
-                <option value="efectivo">Efectivo</option><option value="transferencia">Transferencia</option><option value="consignacion">Consignación</option>
-              </select>
-            </Field>
+            {m.campos}
           </div>
           <table className="num w-full text-sm">
             <thead className="text-xs text-black/50"><tr className="border-b border-black/10"><th /><th className="py-2 text-right">Antes</th><th className="py-2 text-right">Después</th></tr></thead>
@@ -302,7 +311,7 @@ function AbonoModal({ open, venta, onClose }: { open: boolean; venta: Venta; onC
         <ErrorForm error={error} />
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-          <Button disabled={pendiente || valor <= 0 || valor >= saldoCredito} onClick={aplicar}>Aplicar abono extra</Button>
+          <Button disabled={pendiente || valor <= 0 || valor >= saldoCredito || !m.listo} onClick={aplicar}>Aplicar abono extra</Button>
         </div>
       </div>
     </Modal>
@@ -367,6 +376,18 @@ function PromesaFirmada({ venta }: { venta: Venta }) {
       )}
       <Button type="submit" variant="secondary" disabled={pendiente || !cambio}>Guardar</Button>
       {estado}
+      <span className="ml-auto flex items-center gap-3">
+        {venta.promesaFirmadaId && <a className="text-xs font-semibold text-brand-700 hover:underline" href={urlDocumento(venta.promesaFirmadaId)} target="_blank" rel="noreferrer">Ver escaneo</a>}
+        <BotonSubir
+          destino={{ ventaId: venta.id, tipo: "promesa_firmada" }}
+          texto={venta.promesaFirmadaId ? "Cambiar promesa firmada (PDF)" : "Subir promesa firmada (PDF)"}
+          etiqueta="Subir promesa firmada"
+          onSubido={async () => {
+            // Si aún no figura firmada, queda firmada con la fecha escrita.
+            if (!venta.promesaFirmadaEl) await s.dispatch({ type: "marcarPromesaFirmada", ventaId: venta.id, firmada: true, fecha: fechaFirma });
+          }}
+        />
+      </span>
       <ErrorForm error={error} />
     </form>
   );

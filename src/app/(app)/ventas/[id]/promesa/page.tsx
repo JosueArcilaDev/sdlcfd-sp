@@ -11,7 +11,7 @@ export default function Promesa() {
   const c = v && s.cliente(v.clienteId);
   if (!v || !c) return <p>Promesa no encontrada.</p>;
   return (
-    <DocPage volver={`/ventas/${v.id}`} titulo={`Promesa de compraventa ${v.codigo}`} documentoId={v.documentoId}>
+    <DocPage volver={`/ventas/${v.id}`} titulo={`Promesa de compraventa ${v.codigo}`} documentoId={v.documentoId} textoDescarga="Descargar promesa para firmar">
       <PromesaDoc venta={v} cliente={c} lotes={v.loteIds.map((l) => s.lote(l))} />
     </DocPage>
   );

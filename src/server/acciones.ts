@@ -21,7 +21,8 @@ const UN_ANIO = 60 * 60 * 24 * 365;
 
 /** Ids de los documentos recién creados cuyo PDF se guarda después de responder. */
 async function documentosDe(filtro: ReturnType<typeof eq>): Promise<string[]> {
-  return (await getDb().select({ id: documento.id }).from(documento).where(filtro)).map((d) => d.id);
+  // Solo los que genera la app (PDF); los subidos por el usuario no se generan.
+  return (await getDb().select({ id: documento.id }).from(documento).where(and(filtro, eq(documento.origen, "generado")))).map((d) => d.id);
 }
 
 async function aplicar(actor: Actor, proyectoId: string, hoy: string, a: AccionUI, generar: string[]): Promise<string | undefined> {
@@ -42,7 +43,7 @@ async function aplicar(actor: Actor, proyectoId: string, hoy: string, a: AccionU
     case "pagar":
     case "abonoExtra": {
       const registrar = a.type === "pagar" ? registrarPago : registrarAbonoExtra;
-      const { pagoId } = await registrar(db, actor, { ventaId: a.ventaId, monto: a.monto, fecha: a.fecha, medio: a.medio, hoy, claveIdempotencia: a.claveIdempotencia });
+      const { pagoId } = await registrar(db, actor, { ventaId: a.ventaId, monto: a.monto, fecha: a.fecha, medios: a.medios, hoy, claveIdempotencia: a.claveIdempotencia });
       generar.push(...(await documentosDe(eq(documento.pagoId, pagoId))));
       return pagoId;
     }
