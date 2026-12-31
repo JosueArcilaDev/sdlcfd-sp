@@ -2,24 +2,46 @@
   "name": "sdlcfd-sp",
   "version": "0.1.0",
   "private": true,
-  "description": "SDLCFD SP — prototipo frontend (datos simulados) del software de lotificación con financiación directa",
+  "description": "SDLCFD SP — software de lotificación con financiación directa",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "e2e": "playwright test",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx src/db/migrate.ts",
+    "db:seed": "tsx src/db/seed.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1172.0",
+    "@aws-sdk/s3-request-presigner": "3.1172.0",
+    "@electric-sql/pglite": "0.5.16",
+    "@neondatabase/serverless": "1.2.1",
+    "@sparticuz/chromium": "153.0.0",
+    "better-auth": "1.7.25",
+    "drizzle-orm": "0.45.4",
     "next": "15.5.29",
+    "puppeteer-core": "25.18.1",
     "react": "19.1.1",
-    "react-dom": "19.1.1"
+    "react-dom": "19.1.1",
+    "sanitize-html": "2.18.2",
+    "ws": "8.23.0",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+    "zod": "4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "1.64.1",
     "@tailwindcss/postcss": "4.1.13",
     "@types/node": "22.18.6",
     "@types/react": "19.1.13",
     "@types/react-dom": "19.1.9",
+    "@types/sanitize-html": "2.16.2",
+    "@types/ws": "8.18.2",
+    "drizzle-kit": "0.31.11",
     "tailwindcss": "4.1.13",
+    "tsx": "4.23.15",
     "typescript": "5.9.2",
     "vitest": "3.2.4"
   }

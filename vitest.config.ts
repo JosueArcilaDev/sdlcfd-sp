@@ -3,5 +3,6 @@ import path from "node:path";
 
 export default defineConfig({
   resolve: { alias: { "@": path.resolve(__dirname, "src") } },
-  test: { include: ["src/**/*.test.ts"] },
+  // Cada archivo arranca su PGlite con migraciones: con todos los forks en paralelo el primer test puede pasar de 5 s.
+  test: { include: ["src/**/*.test.ts"], pool: "forks", testTimeout: 30_000 },
 });

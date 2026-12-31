@@ -29,3 +29,12 @@ export const fechaContrato = (iso: string) => {
   const p = partesFecha(iso);
   return `${p.dia} días del mes de ${p.mesLargo.toLowerCase()} del año ${p.anio}`;
 };
+
+/** Fracción -> texto de porcentaje para un campo (0.021 -> "2,1"; 0.02 -> "2"). */
+export const pctATexto = (fraccion: number) => String(Math.round(fraccion * 1e6) / 1e4).replace(".", ",");
+
+/** Texto de porcentaje -> fracción ("2,1" -> 0.021). `NaN` si no es un número válido. */
+export const textoAPct = (texto: string) => {
+  const limpio = texto.trim().replace("%", "").trim().replace(",", ".");
+  return limpio === "" || Number.isNaN(Number(limpio)) ? NaN : Math.round(Number(limpio) * 1e4) / 1e6;
+};

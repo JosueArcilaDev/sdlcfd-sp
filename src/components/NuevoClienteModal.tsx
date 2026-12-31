@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useStore } from "@/lib/store";
+import { ErrorForm, useEnvio, useStore } from "@/lib/store";
 import type { Cliente } from "@/lib/types";
 import { Button, Field, Modal, inputCls } from "./ui";
 
@@ -11,6 +11,7 @@ const VACIO: Omit<Cliente, "id"> = { nombre: "", genero: "F", documento: "", exp
 export function NuevoClienteModal({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated?: (id: string) => void }) {
   const s = useStore();
   const [f, setF] = useState(VACIO);
+  const { pendiente, error, enviar } = useEnvio();
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
   return (
     <Modal open={open} onClose={onClose} title="Nuevo prometiente comprador">
@@ -27,13 +28,15 @@ export function NuevoClienteModal({ open, onClose, onCreated }: { open: boolean;
         <Field label="Celular"><input className={inputCls} value={f.celular} onChange={set("celular")} /></Field>
         <div className="col-span-2"><Field label="Correo electrónico"><input className={inputCls} value={f.email} onChange={set("email")} /></Field></div>
       </div>
+      <div className="mt-4"><ErrorForm error={error} /></div>
       <div className="mt-5 flex justify-end gap-2">
         <Button variant="secondary" onClick={onClose}>Cancelar</Button>
         <Button
-          disabled={!f.nombre || !f.documento}
-          onClick={() => {
-            s.dispatch({ type: "crearCliente", cliente: { ...f, expedida: f.expedida || f.ciudad } });
-            onCreated?.(`c${s.clientes.length + 1}`);
+          disabled={pendiente || !f.nombre || !f.documento}
+          onClick={async () => {
+            const r = await enviar(() => s.dispatch({ type: "crearCliente", cliente: { ...f, expedida: f.expedida || f.ciudad } }));
+            if (!r.ok) return;
+            if (r.id) onCreated?.(r.id);
             setF(VACIO);
             onClose();
           }}

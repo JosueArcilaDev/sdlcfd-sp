@@ -18,7 +18,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 
 export function Card({ children, className = "", title, actions }: { children: ReactNode; className?: string; title?: ReactNode; actions?: ReactNode }) {
   return (
-    <section className={`rounded-xl border border-black/6 bg-white shadow-sm ${className}`}>
+    <section aria-label={typeof title === "string" ? title : undefined} className={`rounded-xl border border-black/6 bg-white shadow-sm ${className}`}>
       {title && (
         <div className="flex items-center justify-between gap-3 border-b border-black/6 px-5 py-3.5">
           <h2 className="text-sm font-semibold">{title}</h2>
@@ -30,14 +30,44 @@ export function Card({ children, className = "", title, actions }: { children: R
   );
 }
 
-export function Stat({ label, value, hint, tone = "default" }: { label: string; value: ReactNode; hint?: ReactNode; tone?: "default" | "danger" | "good" }) {
+export function Stat({
+  label,
+  value,
+  hint,
+  tone = "default",
+  onClick,
+  activo,
+  controla,
+}: {
+  label: string;
+  value: ReactNode;
+  hint?: ReactNode;
+  tone?: "default" | "danger" | "good";
+  /** Con `onClick` la tarjeta es un botón (abre un detalle); `activo` la resalta. */
+  onClick?: () => void;
+  activo?: boolean;
+  /** id del panel que abre (aria-controls). */
+  controla?: string;
+}) {
   const color = tone === "danger" ? "text-red-700" : tone === "good" ? "text-emerald-700" : "text-black/85";
-  return (
-    <div className="rounded-xl border border-black/6 bg-white p-4 shadow-sm">
+  const contenido = (
+    <>
       <div className="text-xs font-medium text-black/50">{label}</div>
       <div className={`num mt-1 text-2xl font-bold tracking-tight ${color}`}>{value}</div>
       {hint && <div className="mt-1 text-xs text-black/50">{hint}</div>}
-    </div>
+    </>
+  );
+  if (!onClick) return <div className="rounded-xl border border-black/6 bg-white p-4 shadow-sm">{contenido}</div>;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={!!activo}
+      aria-controls={controla}
+      className={`rounded-xl border bg-white p-4 text-left shadow-sm outline-none transition hover:border-brand-500/60 hover:shadow-md focus-visible:ring-2 focus-visible:ring-brand-500 ${activo ? "border-brand-500 ring-2 ring-brand-500/40" : "border-black/6"}`}
+    >
+      {contenido}
+    </button>
   );
 }
 
@@ -47,7 +77,7 @@ const LOTE_STYLE: Record<EstadoLote, string> = {
   vendido: "bg-blue-100 text-blue-800",
   bloqueado: "bg-gray-200 text-gray-700",
 };
-const LOTE_LABEL: Record<EstadoLote, string> = { disponible: "Disponible", separado: "Separado", vendido: "Vendido", bloqueado: "Bloqueado" };
+export const LOTE_LABEL: Record<EstadoLote, string> = { disponible: "Disponible", separado: "Separado", vendido: "Escriturado", bloqueado: "Bloqueado" };
 
 export function BadgeLote({ estado }: { estado: EstadoLote }) {
   return <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${LOTE_STYLE[estado]}`}>{LOTE_LABEL[estado]}</span>;
@@ -101,7 +131,7 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={onClose}>
-      <div className={`max-h-[90vh] w-full overflow-auto rounded-2xl bg-white shadow-xl ${wide ? "max-w-4xl" : "max-w-lg"}`} onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label={title} className={`max-h-[90vh] w-full overflow-auto rounded-2xl bg-white shadow-xl ${wide ? "max-w-4xl" : "max-w-lg"}`} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-black/6 px-5 py-4">
           <h3 className="font-semibold">{title}</h3>
           <button onClick={onClose} className="rounded-lg p-1 text-black/50 hover:bg-black/5" aria-label="Cerrar">

@@ -1,0 +1,1 @@
+ALTER TABLE "proyecto" ADD COLUMN "tradicion" text;

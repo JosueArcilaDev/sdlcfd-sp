@@ -1,14 +1,14 @@
 @import "tailwindcss";
 
-/* Identidad de Constructora e Inmobiliaria Gemma: negro + naranja del logo (#EE733A) */
+/* Identidad de Constructora Santa Providencia: negro + rojo del logo (#DA0000) */
 @theme {
   --font-sans: "Calibri", "Carlito", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
-  --color-brand-50: #fdf3ed;
-  --color-brand-100: #fbe1d2;
-  --color-brand-200: #f6c2a4;
-  --color-brand-500: #ee733a;
-  --color-brand-600: #dc6127;
-  --color-brand-700: #b54d1d;
+  --color-brand-50: #fdecec;
+  --color-brand-100: #fbd3d3;
+  --color-brand-200: #f5a3a3;
+  --color-brand-500: #da0000;
+  --color-brand-600: #b80000;
+  --color-brand-700: #940000;
   --color-ink: #1d1d1b;
   --color-disponible: #3f9a5c;
   --color-separado: #e7b62f;
@@ -44,7 +44,11 @@ body {
 .plano .lote[data-estado="vendido"] { fill: var(--color-vendido); }
 .plano .lote[data-estado="bloqueado"] { fill: var(--color-bloqueado); }
 .plano .lote[data-oculto="1"] { opacity: .15; }
-.plano .lote[data-sel="1"] { stroke: var(--color-brand-500); stroke-width: 4; }
+/* Con un lote seleccionado: los demás quedan casi negros y el elegido conserva su color con un borde destacado. */
+.plano[data-seleccion="1"] .lote:not([data-sel="1"]) { filter: grayscale(1) brightness(0.3); }
+.plano[data-seleccion="1"] .lote:not([data-sel="1"]):hover { filter: grayscale(1) brightness(0.55); }
+.plano .lote[data-sel="1"] { stroke: var(--color-brand-500); stroke-width: 5; filter: drop-shadow(0 0 6px rgb(218 0 0 / 0.9)); }
+.plano .lote[data-fuera="1"], .plano text[data-fuera="1"] { visibility: hidden; pointer-events: none; }
 
 /* ---- documentos imprimibles (promesa, recibo, ficha, tabla) ---- */
 .doc { background: #fff; color: #000; font-family: "Calibri", "Carlito", Arial, sans-serif; }

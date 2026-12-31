@@ -5,3 +5,13 @@ next-env.d.ts
 .env*
 !.env.example
 .vercel
+.pglite/
+
+# Playwright
+.pglite-e2e/
+test-results/
+playwright-report/
+blob-report/
+
+# Almacén local de PDFs (desarrollo)
+.almacen/
