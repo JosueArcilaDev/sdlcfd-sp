@@ -58,6 +58,11 @@ test("gerencia crea etapas, asigna una manzana y el mapa solo muestra esa etapa"
   await expect(page.getByText(/^\d+ \/ 26$/)).toBeVisible();
   await expect.poll(() => estilo(page, "O-01", "visibility")).toBe("hidden");
   expect(await estilo(page, "G-07", "visibility")).toBe("visible");
+  // La tarjeta abre su detalle, también de la etapa: lotes de G y ninguno de O.
+  await page.getByRole("button", { name: /Lotes disponibles/ }).click();
+  const detalle = page.getByRole("region", { name: "Lotes" });
+  await expect(detalle.getByRole("link", { name: "G-07" })).toBeVisible();
+  await expect(detalle.getByRole("link", { name: "O-01" })).toHaveCount(0);
 
   // Lotes: solo la etapa; Ventas: todas.
   await page.goto("/lotes");

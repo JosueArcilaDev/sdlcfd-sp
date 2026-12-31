@@ -1,35 +1,38 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { addDays, addMonths, estadoCuota } from "@/lib/finance";
 import { cop, fecha, millones } from "@/lib/format";
 import { cuotasDe, describeLotes, useStore } from "@/lib/store";
+import { esRecaudo, indicadores } from "@/lib/resumen-detalle";
 import type { EstadoLote } from "@/lib/types";
 import { Plano, Leyenda } from "@/components/Plano";
 import { BadgeCartera, Card, PageHeader, Stat } from "@/components/ui";
 import { SIN_ETAPA } from "@/lib/etapas";
 import { useRouter } from "next/navigation";
-
+import { DetalleResumen, type Detalle } from "./DetalleResumen";
 
 export default function Dashboard() {
   const s = useStore();
   const router = useRouter();
+  const [detalle, setDetalle] = useState<Detalle | null>(null);
+  const tarjeta = (k: Detalle) => ({ onClick: () => setDetalle((x) => (x === k ? null : k)), activo: detalle === k, controla: "detalle-resumen" });
 
   // Todo el inicio (indicadores, mapa y cuadros) es de la etapa elegida en el menú; con «Todas», del proyecto.
   const ventas = useMemo(() => s.ventas.filter((v) => v.loteIds.some((id) => { const l = s.lote(id); return !!l && s.enEtapa(l); })), [s]);
 
   const d = useMemo(() => {
-    const conteo: Record<EstadoLote, number> = { disponible: 0, separado: 0, vendido: 0, bloqueado: 0 };
-    s.lotesEtapa.forEach((l) => conteo[s.estadoLote(l)]++);
+    // Las cifras de las tarjetas salen de las mismas funciones que arman su detalle (resumen-detalle).
+    const { conteo, cartera, valorMora, vendido, recaudoMes } = indicadores({
+      lotes: s.lotesEtapa.map((l) => ({ ...l, estado: s.estadoLote(l) })),
+      ventas,
+      hoy: s.hoy,
+      tasaMoraMensual: s.condiciones.tasaMoraMensual,
+    });
     const filas = ventas.map((v) => ({ v, r: s.resumenVenta(v) }));
-    const cartera = filas.reduce((a, f) => a + f.r.saldoCapital, 0);
     const mora = filas.filter((f) => f.r.cuotasVencidas > 0).sort((a, b) => b.r.diasMora - a.r.diasMora);
-    const valorMora = mora.reduce((a, f) => a + f.r.totalParaPonerseAlDia, 0);
-    const vendido = ventas.reduce((a, v) => a + v.precio - v.descuento, 0);
-    const pagos = ventas.flatMap((v) => v.pagos.filter((p) => p.estado === "vigente" && p.tipo !== "reverso").map((p) => ({ ...p, v })));
-    const mesActual = s.hoy.slice(0, 7);
-    const recaudoMes = pagos.filter((p) => p.fecha.startsWith(mesActual)).reduce((a, p) => a + p.monto, 0);
+    const pagos = ventas.flatMap((v) => v.pagos.filter(esRecaudo).map((p) => ({ ...p, v })));
     const meses = Array.from({ length: 6 }, (_, i) => addMonths(s.hoy, i - 5).slice(0, 7));
     const recaudo = meses.map((m) => ({ m, total: pagos.filter((p) => p.fecha.startsWith(m)).reduce((a, p) => a + p.monto, 0) }));
     const limite = addDays(s.hoy, 30);
@@ -50,12 +53,13 @@ export default function Dashboard() {
       <PageHeader title="Resumen general" subtitle={`${s.proyecto.nombre}${nombreEtapa ? ` · ${nombreEtapa}` : ""} · ${s.proyecto.municipio} · ${s.lotesEtapa.length} lotes`} />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-        <Stat label="Lotes disponibles" value={`${d.conteo.disponible} / ${s.lotesEtapa.length}`} hint={`${d.conteo.separado} separados · ${d.conteo.vendido} vendidos`} />
-        <Stat label="Total vendido" value={millones(d.vendido)} hint={`${ventas.filter((v) => v.promesaFirmadaEl).length} de ${ventas.length} promesas firmadas`} />
-        <Stat label="Cartera por cobrar" value={millones(d.cartera)} hint="Capital pendiente" />
-        <Stat label="En mora" value={millones(d.valorMora)} hint={`${d.mora.length} promesas con cuotas vencidas (incluye intereses de mora)`} tone="danger" />
-        <Stat label="Recaudo del mes" value={millones(d.recaudoMes)} tone="good" hint="Iniciales, cuotas, abonos y gastos" />
+        <Stat {...tarjeta("lotes")} label="Lotes disponibles" value={`${d.conteo.disponible} / ${s.lotesEtapa.length}`} hint={`${d.conteo.separado} separados · ${d.conteo.vendido} vendidos`} />
+        <Stat {...tarjeta("vendido")} label="Total vendido" value={millones(d.vendido)} hint={`${ventas.filter((v) => v.promesaFirmadaEl).length} de ${ventas.length} promesas firmadas`} />
+        <Stat {...tarjeta("cartera")} label="Cartera por cobrar" value={millones(d.cartera)} hint="Capital pendiente" />
+        <Stat {...tarjeta("mora")} label="En mora" value={millones(d.valorMora)} hint={`${d.mora.length} promesas con cuotas vencidas (incluye intereses de mora)`} tone="danger" />
+        <Stat {...tarjeta("recaudo")} label="Recaudo del mes" value={millones(d.recaudoMes)} tone="good" hint="Iniciales, cuotas, abonos y gastos" />
       </div>
+      {detalle && <DetalleResumen id="detalle-resumen" detalle={detalle} onCerrar={() => setDetalle(null)} />}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-3" title="Estado del proyecto" actions={<Link href="/mapa" className="text-xs font-semibold text-brand-600 hover:underline">Abrir mapa →</Link>}>

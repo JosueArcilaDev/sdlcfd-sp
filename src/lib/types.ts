@@ -99,6 +99,8 @@ export interface Venta {
   pagos: Pago[];
   eventos: EventoVenta[];
   documentoId?: string; // documento de la promesa (PDF guardado)
+  /** Nombre del asesor que firmó la venta (si se conoce). */
+  asesor?: string;
 }
 
 export interface NuevaVentaInput {

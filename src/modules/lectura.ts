@@ -18,7 +18,8 @@ const enLotes = <T>(ids: string[], fn: (ids: string[]) => Promise<T[]>) => (ids.
 /** Construye las `Venta` de la UI para un conjunto de ventas con consultas por lote (sin N+1 por venta). */
 async function construirVentas(db: Db, filas: VentaRow[]): Promise<Venta[]> {
   const ids = filas.map((v) => v.id);
-  const [planes, lotesVenta, pagos, aps, docs] = await Promise.all([
+  const asesorIds = [...new Set(filas.map((v) => v.asesorId))];
+  const [planes, lotesVenta, pagos, aps, docs, asesores] = await Promise.all([
     planesDeVentas(db, ids),
     enLotes(ids, (x) =>
       db.select({ ventaId: ventaLote.ventaId, codigo: lote.codigo }).from(ventaLote).innerJoin(lote, eq(lote.id, ventaLote.loteId))
@@ -27,7 +28,9 @@ async function construirVentas(db: Db, filas: VentaRow[]): Promise<Venta[]> {
     enLotes(ids, (x) => db.select().from(pago).where(inArray(pago.ventaId, x)).orderBy(asc(pago.fecha), asc(pago.creadoAt))),
     enLotes(ids, (x) => db.select().from(aplicacion).where(inArray(aplicacion.ventaId, x))),
     enLotes(ids, (x) => db.select({ id: documento.id, pagoId: documento.pagoId, ventaId: documento.ventaId, tipo: documento.tipo }).from(documento).where(and(inArray(documento.ventaId, x), inArray(documento.tipo, ["recibo", "promesa"])))),
+    enLotes(asesorIds, (x) => db.select({ id: user.id, nombre: user.name }).from(user).where(inArray(user.id, x))),
   ]);
+  const nombreAsesor = new Map(asesores.map((a) => [a.id, a.nombre]));
 
   const codigosPorVenta = new Map<string, string[]>();
   for (const l of lotesVenta) codigosPorVenta.set(l.ventaId, [...(codigosPorVenta.get(l.ventaId) ?? []), l.codigo]);
@@ -108,6 +111,7 @@ async function construirVentas(db: Db, filas: VentaRow[]): Promise<Venta[]> {
       pagos: pagosUi,
       eventos,
       ...(promesaPorVenta.has(v.id) ? { documentoId: promesaPorVenta.get(v.id) } : {}),
+      ...(nombreAsesor.has(v.asesorId) ? { asesor: nombreAsesor.get(v.asesorId) } : {}),
     };
   });
 }
