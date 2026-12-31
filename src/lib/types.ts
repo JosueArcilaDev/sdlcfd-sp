@@ -60,7 +60,14 @@ export interface Pago {
   fecha: string;
   monto: number;
   tipo: TipoPago;
-  medio: MedioPago;
+  /** El único medio, o "mixto" si se pagó con dos (ver `medios`). */
+  medio: MedioPago | "mixto";
+  /** Desglose por medio; un pago de un solo medio tiene una parte. */
+  medios?: { medio: MedioPago; monto: number; referencia?: string }[];
+  /** Voucher subido de un pago por transferencia o consignación. */
+  voucherId?: string;
+  /** Etiquetas de las cuotas a las que se aplicó el pago. */
+  cuotas?: string[];
   aplicadoA: string; // "Inicial 1", "Cuota 3, Cuota 4"...
   mora?: number;
   intereses?: number;
@@ -98,6 +105,8 @@ export interface Venta {
   gastosAdmin: number;
   pagos: Pago[];
   eventos: EventoVenta[];
+  /** Promesa firmada escaneada (archivo subido) vigente. */
+  promesaFirmadaId?: string;
   /** Nombre del asesor que firmó la venta (si se conoce). */
   asesor?: string;
 }

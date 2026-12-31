@@ -47,6 +47,9 @@ export type OpcionesSiembra = {
 /** Actor de arranque: solo crea el primer usuario de gerencia (todavía no hay ninguno). */
 const ARRANQUE: Actor = { usuarioId: "seed", rol: "gerencia", nombre: "Siembra" };
 
+/** Los datos de muestra no tienen pagos mixtos. */
+const simple = (m: string | undefined) => (m === "transferencia" || m === "consignacion" ? m : "efectivo");
+
 /** Siembra la demo si la BD no tiene empresa; devuelve `false` si ya estaba sembrada. */
 export async function sembrarDemo(db: Db, o: OpcionesSiembra): Promise<boolean> {
   const log = o.log ?? (() => {});
@@ -110,7 +113,7 @@ export async function sembrarDemo(db: Db, o: OpcionesSiembra): Promise<boolean> 
       proyectoId: p.id, clienteId: idCliente.get(v.clienteId)!, loteIds: v.loteIds, precio: v.precio, descuento: v.descuento,
       modelo: v.modelo, iniciales: v.iniciales.map((c) => ({ valor: c.valor, fecha: c.fecha })), tasaMensual: v.tasaMensual,
       plazo: v.plazo, cuotaFija: v.modelo === "credito" ? v.cuotaFija : undefined, fechaDesembolso: v.fechaDesembolso,
-      gastosAdmin: v.gastosAdmin, medio: v.pagos[0]?.medio ?? "efectivo", hoy: v.fecha, claveIdempotencia: randomUUID(),
+      gastosAdmin: v.gastosAdmin, medio: simple(v.pagos[0]?.medio), hoy: v.fecha, claveIdempotencia: randomUUID(),
     });
     // Como la migración: las promesas sembradas quedan firmadas en la fecha de la venta.
     await db.update(venta).set({ promesaFirmadaEl: v.fecha }).where(eq(venta.id, ventaId));
@@ -118,7 +121,7 @@ export async function sembrarDemo(db: Db, o: OpcionesSiembra): Promise<boolean> 
     // Gastos administrativos e Inicial 1 ya los registró crearVenta al firmar.
     const posteriores = v.pagos.filter((x) => x.tipo !== "gastos_admin").slice(1);
     for (const x of posteriores) {
-      await registrarPago(db, cartera, { ventaId, monto: x.monto, fecha: x.fecha, medio: x.medio, hoy, claveIdempotencia: randomUUID() });
+      await registrarPago(db, cartera, { ventaId, monto: x.monto, fecha: x.fecha, medio: simple(x.medio), hoy, claveIdempotencia: randomUUID() });
       pagos++;
     }
   }

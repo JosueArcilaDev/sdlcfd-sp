@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { MODELO_LABEL, cop, fecha, millones } from "@/lib/format";
 import { describeLotes, useStore } from "@/lib/store";
+import { pagosSinVoucher } from "@/lib/medios-pago";
 import { BadgeCartera, Card, PageHeader, Stat, inputCls } from "@/components/ui";
 
 type Filtro = "todas" | "al_dia" | "mora" | "pagadas" | "sin_firmar";
@@ -91,8 +92,18 @@ export default function Ventas() {
                   <td className="py-2.5 pr-3 text-right">{cop(v.precio - v.descuento)}</td>
                   <td className="py-2.5 pr-3 text-right font-semibold">{cop(r.saldoCapital)}</td>
                   <td className="py-2.5 pr-3">{r.saldoCapital === 0 ? <span className="font-semibold text-blue-800">En proceso de escrituras</span> : r.proximaCuota ? <><div>{cop(r.proximaCuota.valor - r.proximaCuota.pagado)}</div><div className="text-xs text-black/45">{fecha(r.proximaCuota.fecha)}</div></> : "—"}</td>
-                  <td className="py-2.5 pr-3">{v.promesaFirmadaEl ? <span className="text-emerald-700">Firmada {fecha(v.promesaFirmadaEl)}</span> : <span className="font-semibold text-red-700">Sin firmar</span>}</td>
-                  <td className="py-2.5">{r.saldoCapital === 0 ? <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-800">Pagado</span> : <BadgeCartera diasMora={r.diasMora} />}</td>
+                  <td className="py-2.5 pr-3">
+                    {v.promesaFirmadaEl ? <span className="text-emerald-700">Firmada {fecha(v.promesaFirmadaEl)}</span> : <span className="font-semibold text-red-700">Sin firmar</span>}
+                    {v.promesaFirmadaId ? (
+                      <a href={`/api/documentos/${v.promesaFirmadaId}`} target="_blank" rel="noreferrer" title="Ver la promesa firmada escaneada" aria-label={`Promesa firmada escaneada de ${v.codigo}`} className="ml-1.5">📎</a>
+                    ) : (
+                      <div className="text-[11px] font-semibold text-red-700">Falta escaneo</div>
+                    )}
+                  </td>
+                  <td className="py-2.5">
+                    {r.saldoCapital === 0 ? <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-800">Pagado</span> : <BadgeCartera diasMora={r.diasMora} />}
+                    {pagosSinVoucher(v.pagos).length > 0 && <div className="mt-1"><span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-700">Falta voucher</span></div>}
+                  </td>
                 </tr>
               ))}
             </tbody>

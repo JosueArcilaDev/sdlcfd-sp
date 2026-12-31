@@ -1,6 +1,6 @@
 /** Snapshot de lectura para la UI: arma `Datos` (forma del store del prototipo) desde la BD, filtrado por rol. */
-import { and, asc, count, desc, eq, gte, inArray, lt, or } from "drizzle-orm";
-import { aplicacion, bitacora, cliente, documento, empresa, etapa, lote, pago, proyecto, separacion, user, venta, ventaLote } from "../db/schema";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, lt, or } from "drizzle-orm";
+import { aplicacion, bitacora, cliente, documento, empresa, etapa, lote, pago, pagoMedio, proyecto, separacion, user, venta, ventaLote } from "../db/schema";
 import type { Db } from "../db/schema";
 import type { Cuota } from "../lib/finance";
 import { armarCuotas } from "../lib/finance/aplicaciones";
@@ -19,7 +19,7 @@ const enLotes = <T>(ids: string[], fn: (ids: string[]) => Promise<T[]>) => (ids.
 async function construirVentas(db: Db, filas: VentaRow[]): Promise<Venta[]> {
   const ids = filas.map((v) => v.id);
   const asesorIds = [...new Set(filas.map((v) => v.asesorId))];
-  const [planes, lotesVenta, pagos, aps, docs, asesores] = await Promise.all([
+  const [planes, lotesVenta, pagos, aps, docs, asesores, medios, subidos] = await Promise.all([
     planesDeVentas(db, ids),
     enLotes(ids, (x) =>
       db.select({ ventaId: ventaLote.ventaId, codigo: lote.codigo }).from(ventaLote).innerJoin(lote, eq(lote.id, ventaLote.loteId))
@@ -29,7 +29,24 @@ async function construirVentas(db: Db, filas: VentaRow[]): Promise<Venta[]> {
     enLotes(ids, (x) => db.select().from(aplicacion).where(inArray(aplicacion.ventaId, x))),
     enLotes(ids, (x) => db.select({ id: documento.id, pagoId: documento.pagoId }).from(documento).where(and(inArray(documento.ventaId, x), eq(documento.tipo, "recibo")))),
     enLotes(asesorIds, (x) => db.select({ id: user.id, nombre: user.name }).from(user).where(inArray(user.id, x))),
+    enLotes(ids, (x) =>
+      db.select({ pagoId: pagoMedio.pagoId, medio: pagoMedio.medio, monto: pagoMedio.monto, referencia: pagoMedio.referencia })
+        .from(pagoMedio).innerJoin(pago, eq(pago.id, pagoMedio.pagoId)).where(inArray(pago.ventaId, x)),
+    ),
+    // Archivos subidos ya confirmados y vigentes (el más reciente gana).
+    enLotes(ids, (x) =>
+      db.select({ id: documento.id, pagoId: documento.pagoId, ventaId: documento.ventaId, tipo: documento.tipo }).from(documento)
+        .where(and(inArray(documento.ventaId, x), eq(documento.origen, "subido"), isNotNull(documento.generadoAt), eq(documento.anulado, false)))
+        .orderBy(asc(documento.generadoAt)),
+    ),
   ]);
+  const ORDEN_MEDIO = { efectivo: 0, transferencia: 1, consignacion: 2 } as const;
+  const mediosPorPago = new Map<string, Pago["medios"] & object>();
+  for (const m of [...medios].sort((a, b) => ORDEN_MEDIO[a.medio] - ORDEN_MEDIO[b.medio])) {
+    mediosPorPago.set(m.pagoId, [...(mediosPorPago.get(m.pagoId) ?? []), { medio: m.medio, monto: m.monto, ...(m.referencia ? { referencia: m.referencia } : {}) }]);
+  }
+  const voucherPorPago = new Map(subidos.filter((d) => d.tipo === "soporte_pago" && d.pagoId).map((d) => [d.pagoId!, d.id]));
+  const firmadaPorVenta = new Map(subidos.filter((d) => d.tipo === "promesa_firmada").map((d) => [d.ventaId, d.id]));
   const nombreAsesor = new Map(asesores.map((a) => [a.id, a.nombre]));
 
   const codigosPorVenta = new Map<string, string[]>();
@@ -79,6 +96,8 @@ async function construirVentas(db: Db, filas: VentaRow[]): Promise<Venta[]> {
         monto: p.monto,
         tipo: p.tipo,
         medio: p.medio,
+        medios: mediosPorPago.get(p.id) ?? [{ medio: p.medio === "mixto" ? "efectivo" : p.medio, monto: p.monto }],
+        cuotas: [...new Set((apsPorPago.get(p.id) ?? []).filter((a) => a.cuotaEtiqueta && a.valor > 0).map((a) => a.cuotaEtiqueta!))],
         aplicadoA: p.aplicadoA,
         mora: suma("mora"),
         intereses: suma("interes"),
@@ -86,6 +105,7 @@ async function construirVentas(db: Db, filas: VentaRow[]): Promise<Venta[]> {
         estado: p.estado,
         ...(p.reversaDe ? { reversaDe: p.reversaDe } : {}),
         ...(docPorPago.has(p.id) ? { documentoId: docPorPago.get(p.id) } : {}),
+        ...(voucherPorPago.has(p.id) ? { voucherId: voucherPorPago.get(p.id) } : {}),
       };
     });
 
@@ -109,6 +129,7 @@ async function construirVentas(db: Db, filas: VentaRow[]): Promise<Venta[]> {
       gastosAdmin: v.gastosAdmin,
       pagos: pagosUi,
       eventos,
+      ...(firmadaPorVenta.has(v.id) ? { promesaFirmadaId: firmadaPorVenta.get(v.id) } : {}),
       ...(nombreAsesor.has(v.asesorId) ? { asesor: nombreAsesor.get(v.asesorId) } : {}),
     };
   });

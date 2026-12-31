@@ -12,6 +12,7 @@ import { numeroALetras, tasaEA, total, type Cuota } from "@/lib/finance";
 import { MODELO_LABEL, cop, fecha, fechaContrato, num, partesFecha, pct } from "@/lib/format";
 import { informePorEtapa } from "@/lib/informe-etapas";
 import { describeLotes, useStore } from "@/lib/store";
+import { medioRecibo } from "@/lib/medios-pago";
 import type { Cliente, Lote, Pago, Venta } from "@/lib/types";
 
 export function DocPage({ children, volver, titulo, acciones }: { children: ReactNode; volver: string; titulo: string; acciones?: ReactNode }) {
@@ -132,7 +133,7 @@ export function ReciboDoc({ venta, pago, cliente }: { venta: Venta; pago: Pago; 
       <p className="mt-3 font-bold">1.2. EL (LA-LOS) PROMETIENTE (S) COMPRADOR (A-ES):</p>
       <TablaComprador c={cliente} />
       <p className="mt-4">
-        Se recibe {senor} <b>{cliente.nombre.toUpperCase()}</b> {identificado} con cédula de ciudadanía <b>N° {cliente.documento}</b>, la suma de <b>{numeroALetras(pago.monto)}</b> m/cte. (<b>{cop(pago.monto)}</b>) en <b><i>{pago.medio === "efectivo" ? "efectivo" : pago.medio === "transferencia" ? "transferencia bancaria" : "consignación"}</i></b>, correspondientes {correspondiente}{concepto}.
+        Se recibe {senor} <b>{cliente.nombre.toUpperCase()}</b> {identificado} con cédula de ciudadanía <b>N° {cliente.documento}</b>, la suma de <b>{numeroALetras(pago.monto)}</b> m/cte. (<b>{cop(pago.monto)}</b>) en <b><i>{medioRecibo(pago)}</i></b>, correspondientes {correspondiente}{concepto}.
       </p>
       {(pago.mora || pago.intereses || pago.capital) ? (
         <table className="grid-doc mt-3 text-[11px]">
@@ -183,10 +184,8 @@ function FormaDePago({ cuotas }: { cuotas: Cuota[] }) {
 }
 
 export function PromesaDoc({ venta, cliente, lotes }: { venta: Venta; cliente: Cliente; lotes: Lote[] }) {
-  const { empresa, proyecto, condiciones } = useStore();
-  const area = lotes.reduce((a, l) => a + l.area, 0);
+  const { empresa, proyecto } = useStore();
   const cuotas = [...venta.iniciales, ...venta.plan];
-  const l0 = lotes[0];
   return (
     <>
       <div className="flex justify-center"><Logo /></div>
@@ -268,7 +267,8 @@ export function PromesaDoc({ venta, cliente, lotes }: { venta: Venta; cliente: C
       </div>
       <p className="mt-8 font-bold">EL(LA,LOS) PROMETIENTE(S) COMPRADOR(A,ES)</p>
       <div className="mt-12 grid grid-cols-2 gap-8">
-        {[cliente, undefined].map((c, i) => (
+        {/* Un bloque por comprador (la venta tiene uno): sin bloques vacíos. */}
+        {[cliente].map((c, i) => (
           <div key={i} className="flex items-end gap-2">
             <div className="flex-1 border-t border-black pt-1">FIRMA {c && <b>{c.nombre.toUpperCase()}</b>}<br />CEDULA No. {c?.documento ?? "______________"}<br />ESTADO CIVIL: {c?.estadoCivil ?? "______________"}</div>
             <div className="h-16 w-12 border border-black text-center text-[9px] text-black/50">huella</div>
@@ -279,7 +279,6 @@ export function PromesaDoc({ venta, cliente, lotes }: { venta: Venta; cliente: C
       <div className="mt-10 grid grid-cols-2 gap-8">
         {[1, 2].map((t) => <div key={t} className="border-t border-black pt-1">TESTIGO {t}:<br />Nombre: ______________________<br />C.C. No. ______________________</div>)}
       </div>
-      <p className="mt-6 text-[10px] text-black/50">Arras de retracto (10 %): {cop((venta.precio - venta.descuento) * condiciones.arrasPct)} · Cláusula penal (10 %): {cop((venta.precio - venta.descuento) * condiciones.clausulaPenalPct)} · Lote(s): {l0 && describeLotes(venta.loteIds)} · Área total {num(area)} m² · {MODELO_LABEL[venta.modelo]}</p>
     </>
   );
 }

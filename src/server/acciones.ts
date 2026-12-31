@@ -29,9 +29,10 @@ async function aplicar(actor: Actor, proyectoId: string, hoy: string, a: AccionU
       await liberarSeparacion(db, actor, { proyectoId, codigo: a.loteId });
       return undefined;
     case "pagar":
-      return (await registrarPago(db, actor, { ventaId: a.ventaId, monto: a.monto, fecha: a.fecha, medio: a.medio, hoy, claveIdempotencia: a.claveIdempotencia })).pagoId;
-    case "abonoExtra":
-      return (await registrarAbonoExtra(db, actor, { ventaId: a.ventaId, monto: a.monto, fecha: a.fecha, medio: a.medio, hoy, claveIdempotencia: a.claveIdempotencia })).pagoId;
+    case "abonoExtra": {
+      const registrar = a.type === "pagar" ? registrarPago : registrarAbonoExtra;
+      return (await registrar(db, actor, { ventaId: a.ventaId, monto: a.monto, fecha: a.fecha, medios: a.medios, hoy, claveIdempotencia: a.claveIdempotencia })).pagoId;
+    }
     case "refinanciar":
       await refinanciarVenta(db, actor, { ventaId: a.ventaId, input: { ...a.input, hoy } });
       return undefined;

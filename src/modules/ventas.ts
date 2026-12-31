@@ -10,7 +10,7 @@ import type { NuevaVentaInput } from "../lib/types";
 import { buscarLote, esViolacionUnica, restriccionViolada, validar } from "./catalogo";
 import { conAuditoria, ErrorNegocio, NoEncontrado, siguienteConsecutivo, type Actor } from "./comun";
 import { exigir } from "./permisos";
-import { bloquearVenta } from "./pagos";
+import { bloquearVenta, insertarMedios } from "./pagos";
 import { crearVersion, cuotasVenta } from "./plan";
 
 const texto = z.string().trim().min(1, "es obligatorio");
@@ -108,6 +108,7 @@ export async function crearVenta(db: Db, actor: Actor, input: CrearVentaInput): 
             claveIdempotencia: randomUUID(), creadoPor: actor.usuarioId, ...datos,
           })
           .returning({ id: pago.id });
+        await insertarMedios(tx, pg.id, [{ medio: d.medio, monto: datos.monto }]);
         if (aps.length) await tx.insert(aplicacion).values(aps.map((a) => ({ ...a, pagoId: pg.id, ventaId: v.id })));
         await tx.insert(documento).values({ tipo: "recibo", numero: recibo, ventaId: v.id, pagoId: pg.id });
         recibos.push(recibo);

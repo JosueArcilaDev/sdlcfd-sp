@@ -19,13 +19,16 @@ export type { NuevaVentaInput };
  * Mutaciones que la UI pide al servidor (no confundir con `Accion` de permisos). Las que crean ventas o pagos
  * llevan `claveIdempotencia` (`crypto.randomUUID()` generado al abrir el formulario): reintentar no duplica.
  */
+/** Una parte del pago: el medio y cuánto se pagó con él (un pago mixto tiene dos). */
+export type PartePago = { medio: MedioPago; monto: number; referencia?: string };
+
 export type AccionUI =
   | { type: "crearCliente"; cliente: Omit<Cliente, "id"> }
   | { type: "crearVenta"; input: NuevaVentaInput; claveIdempotencia: string }
   | { type: "separar"; loteId: string; clienteId: string; valor: number }
   | { type: "liberar"; loteId: string }
-  | { type: "pagar"; ventaId: string; monto: number; fecha: string; medio: MedioPago; claveIdempotencia: string }
-  | { type: "abonoExtra"; ventaId: string; monto: number; fecha: string; medio: MedioPago; claveIdempotencia: string }
+  | { type: "pagar"; ventaId: string; monto: number; fecha: string; medios: PartePago[]; claveIdempotencia: string }
+  | { type: "abonoExtra"; ventaId: string; monto: number; fecha: string; medios: PartePago[]; claveIdempotencia: string }
   | { type: "refinanciar"; ventaId: string; input: Omit<RefinanciacionInput, "hoy"> }
   | { type: "reversar"; pagoId: string; motivo: string }
   | { type: "reemplazarPlano"; svg: string }

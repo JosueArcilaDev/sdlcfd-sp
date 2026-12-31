@@ -1,7 +1,7 @@
 import { randomUUID as uuid } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
-import { aplicacion, bitacora, consecutivo, documento, pago, planVersion, proyecto, venta } from "../db/schema";
+import { aplicacion, bitacora, consecutivo, documento, pago, pagoMedio, planVersion, proyecto, venta } from "../db/schema";
 import { montarVentaR16 } from "../db/fixtures";
 import { resumen } from "../lib/finance";
 import { ErrorNegocio, NoEncontrado, SinPermiso, type Actor } from "./comun";
@@ -225,5 +225,56 @@ describe("permisos", () => {
     await expect(registrarAbonoExtra(db, asesor, { ...pagoBase(ventaId), monto: 1_000_000, claveIdempotencia: uuid() })).rejects.toBeInstanceOf(SinPermiso);
     const a = await registrarPago(db, cartera, { ...pagoBase(ventaId), claveIdempotencia: uuid() });
     await expect(reversarPago(db, cartera, { pagoId: a.pagoId, motivo: "x", hoy: "2024-11-11" })).rejects.toBeInstanceOf(SinPermiso);
+  });
+});
+
+describe("medios de pago", () => {
+  it("pago mixto: 500.000 en efectivo + 636.707 por transferencia → dos filas en pago_medio y medio 'mixto'", async () => {
+    const { db, ventaId } = await montar();
+    const r = await registrarPago(db, cartera, {
+      ventaId, monto: CUOTA, fecha: "2024-11-11", hoy: "2024-11-11", claveIdempotencia: uuid(),
+      medios: [{ medio: "efectivo", monto: 500_000 }, { medio: "transferencia", monto: 636_707, referencia: "Davivienda 123" }],
+    });
+    const [p] = await db.select().from(pago).where(eq(pago.id, r.pagoId));
+    expect(p.medio).toBe("mixto");
+    const filas = await db.select().from(pagoMedio).where(eq(pagoMedio.pagoId, r.pagoId));
+    expect(filas.map((f) => [f.medio, f.monto, f.referencia]).sort()).toEqual([["efectivo", 500_000, null], ["transferencia", 636_707, "Davivienda 123"]]);
+  });
+
+  it("un mixto cuyas partes no suman el total → error y no escribe nada", async () => {
+    const { db, ventaId } = await montar();
+    const antes = await db.select().from(pago);
+    await expect(registrarPago(db, cartera, {
+      ventaId, monto: CUOTA, fecha: "2024-11-11", hoy: "2024-11-11", claveIdempotencia: uuid(),
+      medios: [{ medio: "efectivo", monto: 500_000 }, { medio: "transferencia", monto: 600_000 }],
+    })).rejects.toThrow(/Las partes del pago deben sumar \$\s1\.136\.707/);
+    expect(await db.select().from(pago)).toHaveLength(antes.length);
+  });
+
+  it("el mixto es efectivo más transferencia o consignación: dos del mismo medio → error", async () => {
+    const { db, ventaId } = await montar();
+    await expect(registrarPago(db, cartera, {
+      ventaId, monto: CUOTA, fecha: "2024-11-11", hoy: "2024-11-11", claveIdempotencia: uuid(),
+      medios: [{ medio: "transferencia", monto: 500_000 }, { medio: "transferencia", monto: 636_707 }],
+    })).rejects.toThrow("Un pago mixto es efectivo más transferencia o consignación");
+  });
+
+  it("pago de un solo medio, la venta nueva y el reverso también dejan su fila en pago_medio", async () => {
+    const { db, ventaId } = await montar();
+    const iniciales = await db.select({ id: pago.id, monto: pago.monto, medio: pago.medio }).from(pago).where(eq(pago.ventaId, ventaId));
+    for (const p of iniciales) {
+      expect(await db.select({ medio: pagoMedio.medio, monto: pagoMedio.monto }).from(pagoMedio).where(eq(pagoMedio.pagoId, p.id))).toEqual([{ medio: p.medio, monto: p.monto }]);
+    }
+    const a = await registrarPago(db, cartera, { ...pagoBase(ventaId), medio: "consignacion", claveIdempotencia: uuid() });
+    expect(await db.select({ medio: pagoMedio.medio }).from(pagoMedio).where(eq(pagoMedio.pagoId, a.pagoId))).toEqual([{ medio: "consignacion" }]);
+    const m = await registrarPago(db, cartera, {
+      ventaId, monto: 600_000, fecha: "2024-11-11", hoy: "2024-11-11", claveIdempotencia: uuid(),
+      medios: [{ medio: "efectivo", monto: 100_000 }, { medio: "consignacion", monto: 500_000 }],
+    });
+    await reversarPago(db, gerente, { pagoId: m.pagoId, motivo: "x", hoy: "2024-11-11" });
+    const [rev] = await db.select().from(pago).where(eq(pago.reversaDe, m.pagoId));
+    expect(rev.medio).toBe("mixto");
+    const medRev = await db.select({ medio: pagoMedio.medio, monto: pagoMedio.monto }).from(pagoMedio).where(eq(pagoMedio.pagoId, rev.id));
+    expect(medRev.sort((x, y) => x.monto - y.monto)).toEqual([{ medio: "efectivo", monto: 100_000 }, { medio: "consignacion", monto: 500_000 }]);
   });
 });

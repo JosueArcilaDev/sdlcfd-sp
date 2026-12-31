@@ -5,6 +5,7 @@ import {
   check,
   customType,
   date,
+  index,
   integer,
   jsonb,
   pgTable,
@@ -248,7 +249,7 @@ export const pago = pgTable(
     recibo: text().notNull(),
     fecha: fecha("fecha").notNull(),
     monto: dinero("monto").notNull(),
-    medio: text().$type<"efectivo" | "transferencia" | "consignacion">().notNull(),
+    medio: text().$type<"efectivo" | "transferencia" | "consignacion" | "mixto">().notNull(),
     tipo: text().$type<"inicial" | "cuota" | "abono_extra" | "gastos_admin" | "reverso">().notNull(),
     origen: text().$type<"manual" | "conciliacion" | "importacion">().notNull().default("manual"),
     estado: text().$type<"vigente" | "reversado">().notNull().default("vigente"),
@@ -264,6 +265,25 @@ export const pago = pgTable(
     check("pago_tipo_ck", sql`${t.tipo} in ('inicial','cuota','abono_extra','gastos_admin','reverso')`),
     check("pago_origen_ck", sql`${t.origen} in ('manual','conciliacion','importacion')`),
     check("pago_estado_ck", sql`${t.estado} in ('vigente','reversado')`),
+    check("pago_medio_ck", sql`${t.medio} in ('efectivo','transferencia','consignacion','mixto')`),
+  ],
+);
+
+/** Cómo se pagó cada pago: una fila por medio (dos en un pago mixto). La suma es pago.monto. */
+export const pagoMedio = pgTable(
+  "pago_medio",
+  {
+    id: id(),
+    pagoId: uuid().notNull().references(() => pago.id),
+    medio: text().$type<"efectivo" | "transferencia" | "consignacion">().notNull(),
+    monto: dinero("monto").notNull(),
+    referencia: text(),
+    creadoAt: creadoAt(),
+  },
+  (t) => [
+    index("pago_medio_pago_idx").on(t.pagoId),
+    check("pago_medio_medio_ck", sql`${t.medio} in ('efectivo','transferencia','consignacion')`),
+    check("pago_medio_monto_ck", sql`${t.monto} > 0`),
   ],
 );
 

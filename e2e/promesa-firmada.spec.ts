@@ -36,7 +36,7 @@ test("cartera marca la promesa firmada de una venta nueva y se ve en ventas", as
   await page.waitForURL(/\/ventas\/[0-9a-f-]{36}/);
   const url = page.url().split("?")[0];
   await expect(page.getByText("Promesa: Sin firmar")).toBeVisible();
-  await expect(page.getByLabel("Promesa firmada")).toHaveCount(0);
+  await expect(page.getByLabel("Promesa firmada", { exact: true })).toHaveCount(0);
   const codigo = (await page.getByRole("heading", { level: 1 }).textContent())!.split(" · ")[0];
   await salir(page);
 
@@ -47,7 +47,7 @@ test("cartera marca la promesa firmada de una venta nueva y se ve en ventas", as
   await page.getByRole("button", { name: "Sin firmar" }).click();
   await expect(filaVenta(page, codigo)).toBeVisible();
   await page.goto(url);
-  await page.getByLabel("Promesa firmada").check();
+  await page.getByLabel("Promesa firmada", { exact: true }).check();
   await expect(page.getByLabel("Fecha de firma")).not.toHaveValue("");
   await page.getByRole("button", { name: "Guardar" }).click();
   await expect(page.getByText(/Firmada el /)).toBeVisible();
