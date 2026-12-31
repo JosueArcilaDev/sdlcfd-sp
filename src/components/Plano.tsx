@@ -129,7 +129,7 @@ export function Leyenda({ conteo }: { conteo: Record<EstadoLote, number> }) {
   const items: [EstadoLote, string, string][] = [
     ["disponible", "Disponible", "bg-disponible"],
     ["separado", "Separado", "bg-separado"],
-    ["vendido", "Vendido", "bg-vendido"],
+    ["vendido", "Escriturado", "bg-vendido"],
     ["bloqueado", "Bloqueado", "bg-bloqueado"],
   ];
   return (

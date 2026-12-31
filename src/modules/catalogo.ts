@@ -212,7 +212,7 @@ export async function separarLote(db: Db, actor: Actor, input: SeparacionInput):
       const l = await buscarLote(tx, d.proyectoId, d.codigo);
       if (l.bloqueado) throw new ErrorNegocio(`El lote ${d.codigo} ya está bloqueado`);
       const [vendido] = await tx.select({ id: ventaLote.id }).from(ventaLote).where(and(eq(ventaLote.loteId, l.id), eq(ventaLote.activa, true)));
-      if (vendido) throw new ErrorNegocio(`El lote ${d.codigo} ya está vendido`);
+      if (vendido) throw new ErrorNegocio(`El lote ${d.codigo} ya está escriturado`);
       const [separado] = await tx.select({ id: separacion.id }).from(separacion).where(and(eq(separacion.loteId, l.id), eq(separacion.estado, "activa")));
       if (separado) throw new ErrorNegocio(`El lote ${d.codigo} ya está separado`);
       const [p] = await tx.select({ condiciones: proyecto.condiciones }).from(proyecto).where(eq(proyecto.id, d.proyectoId));

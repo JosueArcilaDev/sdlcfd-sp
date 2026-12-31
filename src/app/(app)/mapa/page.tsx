@@ -8,7 +8,7 @@ import { cop, fecha, num, parseMonto } from "@/lib/format";
 import { ErrorForm, useEnvio, useStore } from "@/lib/store";
 import type { EstadoLote } from "@/lib/types";
 import { Leyenda, Plano } from "@/components/Plano";
-import { BadgeCartera, BadgeLote, Button, Card, Field, Modal, PageHeader, inputCls } from "@/components/ui";
+import { BadgeCartera, BadgeLote, Button, Card, Field, LOTE_LABEL, Modal, PageHeader, inputCls } from "@/components/ui";
 
 const ESTADOS: EstadoLote[] = ["disponible", "separado", "vendido", "bloqueado"];
 
@@ -90,8 +90,8 @@ function Mapa() {
             {ESTADOS.map((e) => {
               const on = filtro.has(e);
               return (
-                <button key={e} onClick={() => setFiltro((f) => { const n = new Set(f); if (on) n.delete(e); else n.add(e); return n; })} className={`rounded-full border px-3 py-1 text-xs font-semibold capitalize transition ${on ? "border-black/15 bg-white" : "border-transparent bg-black/5 text-black/35 line-through"}`}>
-                  {e}
+                <button key={e} onClick={() => setFiltro((f) => { const n = new Set(f); if (on) n.delete(e); else n.add(e); return n; })} className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${on ? "border-black/15 bg-white" : "border-transparent bg-black/5 text-black/35 line-through"}`}>
+                  {LOTE_LABEL[e]}
                 </button>
               );
             })}

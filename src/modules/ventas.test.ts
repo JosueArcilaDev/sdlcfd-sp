@@ -89,7 +89,7 @@ describe("crearVenta", () => {
   it("rechaza vender un lote ya vendido", async () => {
     const { db, ventaR16 } = await montarVentaR16();
     await crearVenta(db, asesor, { ...ventaR16, hoy: HOY, claveIdempotencia: uuid() });
-    await expect(crearVenta(db, asesor, { ...ventaR16, hoy: HOY, claveIdempotencia: uuid() })).rejects.toThrow("El lote R-16 ya está vendido");
+    await expect(crearVenta(db, asesor, { ...ventaR16, hoy: HOY, claveIdempotencia: uuid() })).rejects.toThrow("El lote R-16 ya está escriturado");
     expect(await db.select().from(venta)).toHaveLength(1);
   });
 

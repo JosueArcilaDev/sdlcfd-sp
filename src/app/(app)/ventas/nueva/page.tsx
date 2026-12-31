@@ -255,7 +255,7 @@ function NuevaVenta() {
             <Row k="Gastos administrativos" v={cop(parseMonto(gastos))} />
             <Row k={`Arras de retracto (${pct(s.condiciones.arrasPct, 0)})`} v={cop(neto * s.condiciones.arrasPct)} />
           </dl>
-          <p className="mt-4 rounded-lg bg-brand-50 p-3 text-sm text-brand-700">Al registrar se marca el lote como vendido, se emiten los recibos de gastos administrativos e Inicial 1 y queda lista la promesa de compraventa para imprimir.</p>
+          <p className="mt-4 rounded-lg bg-brand-50 p-3 text-sm text-brand-700">Al registrar se marca el lote como escriturado, se emiten los recibos de gastos administrativos e Inicial 1 y queda lista la promesa de compraventa para imprimir.</p>
         </Card>
       )}
 
