@@ -18,7 +18,6 @@ const NAV: { href: string; label: string; icon: string; permiso?: Accion }[] = [
   { href: "/ventas/nueva", label: "Nueva promesa", icon: "M12 5v14M5 12h14", permiso: "vender" },
   { href: "/ventas", label: "Ventas y cartera", icon: "M4 19h16M7 16V9M12 16V5M17 16v-4" },
   { href: "/reportes/intereses", label: "Informe de intereses", icon: "M5 19L19 5M7.5 9a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM16.5 18a1.5 1.5 0 100-3 1.5 1.5 0 000 3z", permiso: "ventas.ver_todas" },
-  { href: "/simulador", label: "Tabla de amortización", icon: "M4 4h16v16H4zM4 9h16M4 14h16M9 4v16" },
   { href: "/lotes", label: "Lotes", icon: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" },
   { href: "/clientes", label: "Clientes", icon: "M16 19v-1a4 4 0 00-4-4H7a4 4 0 00-4 4v1M9.5 10a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM21 19v-1a4 4 0 00-3-3.87M16 3.13a3.5 3.5 0 010 6.75" },
   { href: "/config/empresa", label: "Empresa", icon: "M3 21h18M5 21V7l7-4 7 4v14M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4", permiso: "config.editar" },
@@ -56,7 +55,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [cambiando, startCambio] = useTransition();
-  const active = (href: string) => (href === "/inicio" ? path === "/inicio" : href === "/ventas" ? path === "/ventas" || (/^\/ventas\//.test(path) && path !== "/ventas/nueva") : path.startsWith(href));
+  // La tabla de amortización suelta (/simulador) vive dentro de Lotes.
+  const active = (href: string) => (href === "/inicio" ? path === "/inicio" : href === "/ventas" ? path === "/ventas" || (/^\/ventas\//.test(path) && path !== "/ventas/nueva") : href === "/lotes" ? path.startsWith("/lotes") || path.startsWith("/simulador") : path.startsWith(href));
 
   const elegirProyecto = (id: string) =>
     startCambio(async () => {
@@ -113,6 +113,7 @@ export function Shell({ children }: { children: ReactNode }) {
               key={n.href}
               href={n.href}
               onClick={() => setOpen(false)}
+              aria-current={active(n.href) ? "page" : undefined}
               className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition ${active(n.href) ? "bg-brand-500 font-semibold text-white" : "text-black/70 hover:bg-brand-50 hover:text-black"}`}
             >
               <Icon d={n.icon} />
