@@ -15,7 +15,8 @@ import { describeLotes, useStore } from "@/lib/store";
 import { medioRecibo } from "@/lib/medios-pago";
 import type { Cliente, Lote, Pago, Venta } from "@/lib/types";
 
-export function DocPage({ children, volver, titulo, documentoId, textoDescarga = "Descargar PDF" }: { children: ReactNode; volver: string; titulo: string; documentoId?: string; textoDescarga?: string }) {
+export function DocPage({ children, volver, titulo, documentoId, textoDescarga = "Descargar PDF", descargaHref }: { children: ReactNode; volver: string; titulo: string; documentoId?: string; textoDescarga?: string; descargaHref?: string }) {
+  const href = descargaHref ?? (documentoId ? `/api/documentos/${documentoId}` : undefined);
   return (
     <div>
       <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -24,10 +25,10 @@ export function DocPage({ children, volver, titulo, documentoId, textoDescarga =
           <h1 className="text-xl font-bold">{titulo}</h1>
         </div>
         <div className="flex items-center gap-2">
-          {documentoId && (
-            <a href={`/api/documentos/${documentoId}`} target="_blank" rel="noreferrer" className="rounded-lg border border-brand-500 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50">{textoDescarga}</a>
+          {href && (
+            <a href={href} target="_blank" rel="noreferrer" className="rounded-lg border border-brand-500 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50">{textoDescarga}</a>
           )}
-          <button onClick={() => window.print()} className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-600">{documentoId ? "Imprimir" : "Imprimir / Guardar PDF"}</button>
+          <button onClick={() => window.print()} className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-600">{href ? "Imprimir" : "Imprimir / Guardar PDF"}</button>
         </div>
       </div>
       <div className="doc print-reset mx-auto max-w-[850px] rounded-sm border border-black/10 px-12 py-10 text-[13px] leading-relaxed shadow-sm">{children}</div>
@@ -36,7 +37,7 @@ export function DocPage({ children, volver, titulo, documentoId, textoDescarga =
 }
 
 // eslint-disable-next-line @next/next/no-img-element
-const Logo = ({ className = "w-48" }: { className?: string }) => <img src="/santa-providencia-logo.png" alt="Constructora Santa Providencia S.A.S." className={className} />;
+export const Logo = ({ className = "w-48" }: { className?: string }) => <img src="/santa-providencia-logo.png" alt="Constructora Santa Providencia S.A.S." className={className} />;
 
 const Rule = () => <div className="my-2 border-t border-black" />;
 

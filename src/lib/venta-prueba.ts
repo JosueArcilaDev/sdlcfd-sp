@@ -42,7 +42,7 @@ export function ventaPrueba(o: OpcionesVenta): Venta {
   ];
   const pagos: Pago[] = [];
   cuotas = aplicarPago(cuotas, inicial, fecha, 0).cuotas;
-  pagos.push(pagoPrueba({ tipo: "inicial", monto: inicial, fecha }));
+  pagos.push(pagoPrueba({ tipo: "inicial", monto: inicial, fecha, capital: inicial }));
   for (let k = 1; k <= (o.cuotasPagadas ?? 0); k++) {
     const c = cuotas.find((x) => x.tipo === "cuota" && x.n === k)!;
     const r = aplicarPago(cuotas, c.valor - c.pagado, c.fecha, 0);
@@ -70,6 +70,7 @@ export function ventaPrueba(o: OpcionesVenta): Venta {
     gastosAdmin: 100_000,
     pagos,
     eventos: [],
+    planes: [],
     ...(o.asesor ? { asesor: o.asesor } : {}),
   };
 }

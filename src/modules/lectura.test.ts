@@ -269,3 +269,15 @@ describe("cargarDatos: promesa firmada", () => {
     expect(b.eventos.map((e) => e.tipo)).toEqual(["venta"]);
   });
 });
+
+describe("cargarDatos: planes de la venta", () => {
+  it("cada versión del plan con su motivo, condiciones e interés pactado", async () => {
+    const m = await montar();
+    await registrarAbonoExtra(m.db, cartera, { ventaId: m.ventaA, monto: 5_000_000, fecha: "2024-10-20", medio: "efectivo", hoy: "2024-10-20", claveIdempotencia: uuid() });
+    const v = (await cargarDatos(m.db, gerente, m.proyectoId, HOY)).ventas.find((x) => x.id === m.ventaA)!;
+    expect(v.planes.map((p) => [p.version, p.motivo, p.vigente])).toEqual([[1, "venta", false], [2, "abono_extra", true]]);
+    expect(v.planes[0]).toMatchObject({ tasaMensual: 0.017, plazo: 72, montoBase: 47_000_000, fechaDesembolso: FIRMA });
+    expect(v.planes[0].interesPactado).toBe(v.eventos[1].planAnterior!.reduce((s, c) => s + c.interes, 0));
+    expect(v.planes[1].interesPactado).toBe(v.plan.reduce((s, c) => s + c.interes, 0));
+  });
+});

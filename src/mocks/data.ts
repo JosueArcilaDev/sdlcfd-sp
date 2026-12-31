@@ -191,6 +191,7 @@ function crearVenta(s: Semilla, i: number): Venta {
     fechaDesembolso: desembolso,
     gastosAdmin: CONDICIONES.gastosAdministrativos,
     pagos: pagos.sort((a, b) => a.fecha.localeCompare(b.fecha)),
+    planes: [],
     eventos: [
       { fecha: s.fecha, tipo: "venta", descripcion: "Promesa de compraventa firmada" },
       ...(s.extra ? [{ fecha: addDays(plan.find((c) => c.n === s.extra![0])?.fecha ?? s.fecha, -2), tipo: "abono_extra" as const, descripcion: `Abono extra a capital de $${s.extra[1].toLocaleString("es-CO")} en la cuota ${s.extra[0]} (reduce plazo)` }] : []),
