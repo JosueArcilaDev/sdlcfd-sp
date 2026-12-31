@@ -14,7 +14,7 @@ const asesor: Actor = { usuarioId: "asesor-a", rol: "asesor" };
 
 function memoria(): Almacen & { m: Map<string, Uint8Array> } {
   const m = new Map<string, Uint8Array>();
-  return { m, put: async (k, d) => void m.set(k, d), get: async (k) => m.get(k) ?? null };
+  return { m, put: async (k, d) => void m.set(k, d), get: async (k) => m.get(k) ?? null, urlSubida: async () => null, tamano: async (k) => m.get(k)?.length ?? null };
 }
 function deps() {
   let n = 0;

@@ -17,6 +17,13 @@ describe("almacén en disco", () => {
   it("devuelve null si no existe", async () => {
     expect(await almacenDisco(await dir).get("no/existe.pdf")).toBeNull();
   });
+  it("da el tamaño del objeto (null si no existe) y no ofrece URL firmada", async () => {
+    const a = almacenDisco(await dir);
+    await a.put("subidos/v/promesa_firmada/x.pdf", new Uint8Array(7), "application/pdf");
+    expect(await a.tamano("subidos/v/promesa_firmada/x.pdf")).toBe(7);
+    expect(await a.tamano("subidos/v/promesa_firmada/no.pdf")).toBeNull();
+    expect(await a.urlSubida("subidos/v/x.pdf", "application/pdf", 300)).toBeNull();
+  });
   it("no deja salir de la carpeta", async () => {
     const a = almacenDisco(await dir);
     await expect(a.put("../fuera.pdf", new Uint8Array([1]), "application/pdf")).rejects.toThrow();

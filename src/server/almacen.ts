@@ -1,10 +1,15 @@
-import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 export interface Almacen {
   put(key: string, data: Uint8Array, tipo: string): Promise<void>;
   get(key: string): Promise<Uint8Array | null>;
+  /** URL firmada para que el navegador suba directo (PUT); null si el almacén no la ofrece (disco). */
+  urlSubida(key: string, tipo: string, segundos: number): Promise<string | null>;
+  /** Tamaño en bytes del objeto, o null si no existe. */
+  tamano(key: string): Promise<number | null>;
 }
 
 /** Almacén en disco (desarrollo): cada clave es un archivo bajo `raiz`. */
@@ -24,6 +29,17 @@ export function almacenDisco(raiz: string): Almacen {
     async get(key) {
       try {
         return new Uint8Array(await readFile(ruta(key)));
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;
+        throw e;
+      }
+    },
+    async urlSubida() {
+      return null;
+    },
+    async tamano(key) {
+      try {
+        return (await stat(ruta(key))).size;
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;
         throw e;
@@ -49,6 +65,19 @@ export function almacenR2(cfg: { accountId: string; accessKeyId: string; secretA
         return r.Body ? await r.Body.transformToByteArray() : null;
       } catch (e) {
         if ((e as { name?: string }).name === "NoSuchKey") return null;
+        throw e;
+      }
+    },
+    async urlSubida(key, tipo, segundos) {
+      return getSignedUrl(s3, new PutObjectCommand({ Bucket: cfg.bucket, Key: key, ContentType: tipo }), { expiresIn: segundos });
+    },
+    async tamano(key) {
+      try {
+        const r = await s3.send(new HeadObjectCommand({ Bucket: cfg.bucket, Key: key }));
+        return r.ContentLength ?? null;
+      } catch (e) {
+        const n = (e as { name?: string }).name;
+        if (n === "NotFound" || n === "NoSuchKey") return null;
         throw e;
       }
     },
