@@ -53,7 +53,7 @@ export default function Dashboard() {
       <PageHeader title="Resumen general" subtitle={`${s.proyecto.nombre}${nombreEtapa ? ` · ${nombreEtapa}` : ""} · ${s.proyecto.municipio} · ${s.lotesEtapa.length} lotes`} />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-        <Stat {...tarjeta("lotes")} label="Lotes disponibles" value={`${d.conteo.disponible} / ${s.lotesEtapa.length}`} hint={`${d.conteo.separado} separados · ${d.conteo.vendido} vendidos`} />
+        <Stat {...tarjeta("lotes")} label="Lotes disponibles" value={`${d.conteo.disponible} / ${s.lotesEtapa.length}`} hint={`${d.conteo.separado} separados · ${d.conteo.vendido} escriturados`} />
         <Stat {...tarjeta("vendido")} label="Total vendido" value={millones(d.vendido)} hint={`${ventas.filter((v) => v.promesaFirmadaEl).length} de ${ventas.length} promesas firmadas`} />
         <Stat {...tarjeta("cartera")} label="Cartera por cobrar" value={millones(d.cartera)} hint="Capital pendiente" />
         <Stat {...tarjeta("mora")} label="En mora" value={millones(d.valorMora)} hint={`${d.mora.length} promesas con cuotas vencidas (incluye intereses de mora)`} tone="danger" />

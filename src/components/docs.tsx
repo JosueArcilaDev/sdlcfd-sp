@@ -439,7 +439,7 @@ export function FichaLoteDoc({ lote, precio }: { lote: Lote; precio?: number }) 
 
 // ---------- informe de lotes por etapa ----------
 
-/** Por etapa y manzana: lotes disponibles (con sus números) y cuántos hay separados, vendidos y bloqueados. Respeta la etapa del menú. */
+/** Por etapa y manzana: lotes disponibles (con sus números) y cuántos hay separados, escriturados y bloqueados. Respeta la etapa del menú. */
 export function InformeEtapasDoc() {
   const s = useStore();
   const informe = informePorEtapa(s.etapas, s.lotes, s.estadoLote, s.etapaSeleccionada);
@@ -467,7 +467,7 @@ export function InformeEtapasDoc() {
                   <th className={`${celda} text-right`}>Disponibles</th>
                   <th className={`${celda} text-left`}>Lotes disponibles</th>
                   <th className={`${celda} text-right`}>Separados</th>
-                  <th className={`${celda} text-right`}>Vendidos</th>
+                  <th className={`${celda} text-right`}>Escriturados</th>
                   <th className={`${celda} text-right`}>Bloqueados</th>
                   <th className={`${celda} text-right`}>Total</th>
                 </tr>

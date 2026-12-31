@@ -77,7 +77,7 @@ const LOTE_STYLE: Record<EstadoLote, string> = {
   vendido: "bg-blue-100 text-blue-800",
   bloqueado: "bg-gray-200 text-gray-700",
 };
-const LOTE_LABEL: Record<EstadoLote, string> = { disponible: "Disponible", separado: "Separado", vendido: "Vendido", bloqueado: "Bloqueado" };
+export const LOTE_LABEL: Record<EstadoLote, string> = { disponible: "Disponible", separado: "Separado", vendido: "Escriturado", bloqueado: "Bloqueado" };
 
 export function BadgeLote({ estado }: { estado: EstadoLote }) {
   return <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${LOTE_STYLE[estado]}`}>{LOTE_LABEL[estado]}</span>;

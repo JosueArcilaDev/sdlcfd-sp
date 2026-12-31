@@ -5,7 +5,7 @@ import { useState } from "react";
 import { cop, num } from "@/lib/format";
 import { useStore } from "@/lib/store";
 import type { EstadoLote } from "@/lib/types";
-import { BadgeLote, Card, PageHeader, inputCls } from "@/components/ui";
+import { BadgeLote, Card, LOTE_LABEL, PageHeader, inputCls } from "@/components/ui";
 import { SIN_ETAPA } from "@/lib/etapas";
 
 export default function Lotes() {
@@ -27,7 +27,7 @@ export default function Lotes() {
           </select>
           <select className={`${inputCls} max-w-48`} value={estado} onChange={(e) => setEstado(e.target.value as EstadoLote | "")}>
             <option value="">Todos los estados</option>
-            {["disponible", "separado", "vendido", "bloqueado"].map((e) => <option key={e} value={e} className="capitalize">{e}</option>)}
+            {["disponible", "separado", "vendido", "bloqueado"].map((e) => <option key={e} value={e}>{LOTE_LABEL[e as EstadoLote]}</option>)}
           </select>
           <span className="self-center text-sm text-black/50">{filas.length} lotes</span>
         </div>

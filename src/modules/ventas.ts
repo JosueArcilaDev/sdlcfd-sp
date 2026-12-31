@@ -59,7 +59,7 @@ export async function crearVenta(db: Db, actor: Actor, input: CrearVentaInput): 
         const l = await buscarLote(tx, d.proyectoId, codigo);
         if (l.bloqueado) throw new ErrorNegocio(`El lote ${codigo} ya está bloqueado`);
         const [vendido] = await tx.select({ id: ventaLote.id }).from(ventaLote).where(and(eq(ventaLote.loteId, l.id), eq(ventaLote.activa, true)));
-        if (vendido) throw new ErrorNegocio(`El lote ${codigo} ya está vendido`);
+        if (vendido) throw new ErrorNegocio(`El lote ${codigo} ya está escriturado`);
         const [sep] = await tx.select().from(separacion).where(and(eq(separacion.loteId, l.id), eq(separacion.estado, "activa")));
         if (sep && sep.clienteId !== d.clienteId) throw new ErrorNegocio(`El lote ${codigo} está separado para otro cliente`);
         lotes.push({ id: l.id, codigo, separacionId: sep?.id });
@@ -145,7 +145,7 @@ export async function crearVenta(db: Db, actor: Actor, input: CrearVentaInput): 
     const ganadora = await ventaPorClave(db, d.claveIdempotencia);
     if (ganadora) return ganadora;
     if (restriccionViolada(e) === "venta_lote_lote_activa_uq") {
-      throw new ErrorNegocio(`El lote ${d.loteIds.join(", ")} ya está vendido`);
+      throw new ErrorNegocio(`El lote ${d.loteIds.join(", ")} ya está escriturado`);
     }
     throw e;
   }

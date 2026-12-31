@@ -44,7 +44,7 @@ function DetalleVenta() {
     <>
       {nueva && (
         <div className="mb-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-          ✓ Promesa registrada. {describeLotes(venta.loteIds)} quedó como <b>vendido</b>. <Link className="font-semibold underline" href={`/ventas/${venta.id}/promesa`}>Imprimir promesa de compraventa</Link>
+          ✓ Promesa registrada. {describeLotes(venta.loteIds)} quedó como <b>escriturado</b>. <Link className="font-semibold underline" href={`/ventas/${venta.id}/promesa`}>Imprimir promesa de compraventa</Link>
         </div>
       )}
       <PageHeader

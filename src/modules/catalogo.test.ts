@@ -199,7 +199,7 @@ describe("separaciones", () => {
     await db.insert(ventaLote).values({ ventaId: v.id, loteId: l.id });
     await expect(
       separarLote(db, asesor, { proyectoId, codigo: "G-02", clienteId, valor: 1, hoy: "2026-11-18" }),
-    ).rejects.toThrow("El lote G-02 ya está vendido");
+    ).rejects.toThrow("El lote G-02 ya está escriturado");
   });
 
   it("lote bloqueado no se separa y lote inexistente es NoEncontrado", async () => {

@@ -18,7 +18,7 @@ export const TITULO_DETALLE: Record<Detalle, string> = {
 };
 
 const TIPO_LABEL: Record<TipoRecaudo, string> = { inicial: "Inicial", cuota: "Cuota", abono_extra: "Abono extra", gastos_admin: "Gastos administrativos" };
-const FILTROS: [FiltroLotes, string][] = [["disponible", "Disponibles"], ["separado", "Separados"], ["vendido", "Vendidos"], ["bloqueado", "Bloqueados"], ["todos", "Todos"]];
+const FILTROS: [FiltroLotes, string][] = [["disponible", "Disponibles"], ["separado", "Separados"], ["vendido", "Escriturados"], ["bloqueado", "Bloqueados"], ["todos", "Todos"]];
 
 const th = "py-2 pr-3 text-left text-xs font-semibold text-black/55";
 const thR = "py-2 pl-3 text-right text-xs font-semibold text-black/55";
