@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { num, parseMonto } from "@/lib/format";
 import { MEDIO_LABEL, armarPartes, pagosSinVoucher, type MedioFormulario } from "@/lib/medios-pago";
-import { useStore } from "@/lib/store";
 import type { MedioPago, Venta } from "@/lib/types";
 import { Field, inputCls } from "@/components/ui";
 
@@ -77,7 +76,6 @@ export function BotonSubir({ texto, etiqueta }: { destino: DestinoSubida; texto:
 
 /** Señal de lo que le falta a la venta: vouchers de pagos y la promesa firmada escaneada. */
 export function Pendientes({ venta, onVerRecibos }: { venta: Venta; onVerRecibos: () => void }) {
-  const s = useStore();
   const sinVoucher = pagosSinVoucher(venta.pagos);
   const sinEscaneo = !venta.promesaFirmadaId;
   if (!sinVoucher.length && !sinEscaneo) return null;
@@ -89,10 +87,10 @@ export function Pendientes({ venta, onVerRecibos }: { venta: Venta; onVerRecibos
           <li>
             {sinVoucher.length === 1 ? `El recibo ${sinVoucher[0].recibo} está sin voucher` : `${sinVoucher.length} pagos por transferencia o consignación están sin voucher`}
             {" "}({sinVoucher.map((p) => p.recibo).slice(0, 5).join(", ")}{sinVoucher.length > 5 ? "…" : ""}).{" "}
-            {s.puede("pago.registrar") && <button className="font-semibold underline" onClick={onVerRecibos}>Subirlos en Recibos</button>}
+            <button className="font-semibold underline" onClick={onVerRecibos}>Ver en Recibos</button> (en el sistema real se suben ahí; en la demo no se suben archivos)
           </li>
         )}
-        {sinEscaneo && <li>Falta la promesa firmada escaneada{s.puede("promesa.firmada") ? ": súbala junto a la fecha de firma." : "."}</li>}
+        {sinEscaneo && <li>Falta la promesa firmada escaneada (en el sistema real se sube junto a la fecha de firma; en la demo no se suben archivos).</li>}
       </ul>
     </div>
   );
