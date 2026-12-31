@@ -43,6 +43,13 @@
       "when": 1797870970980,
       "tag": "0005_promesa_firmada",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798679868822,
+      "tag": "0006_documentos_subidos",
+      "breakpoints": true
     }
   ]
 }

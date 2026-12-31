@@ -22,6 +22,8 @@ export function rutaDocumento(d: Pick<Doc, "tipo" | "ventaId" | "pagoId">): stri
     case "recibo": return `/ventas/${d.ventaId}/recibo/${d.pagoId}`;
     case "tabla":
     case "otrosi": return `/ventas/${d.ventaId}/tabla`;
+    case "soporte_pago":
+    case "promesa_firmada": throw new Error(`El documento ${d.tipo} es un archivo subido: no se genera`);
   }
 }
 

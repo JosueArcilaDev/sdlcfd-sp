@@ -5,7 +5,7 @@ import { montarVentaR16 } from "../db/fixtures";
 import { documento } from "../db/schema";
 import type { Almacen } from "../server/almacen";
 import { verificarToken } from "../server/token-interno";
-import { claveAnulado, generarPdf, obtenerPdf, type DepsPdf } from "./documentos";
+import { claveAnulado, generarPdf, obtenerPdf, rutaDocumento, type DepsPdf } from "./documentos";
 import { NoEncontrado, type Actor } from "./comun";
 import { crearVenta } from "./ventas";
 
@@ -80,5 +80,12 @@ describe("generarPdf / obtenerPdf", () => {
     const { db } = await escenario();
     await expect(obtenerPdf(db, uuid(), deps().d)).rejects.toBeInstanceOf(NoEncontrado);
     await expect(obtenerPdf(db, "x", deps().d)).rejects.toBeInstanceOf(NoEncontrado);
+  });
+});
+
+describe("rutaDocumento", () => {
+  it("los archivos subidos no tienen página que imprimir", () => {
+    expect(() => rutaDocumento({ tipo: "promesa_firmada", ventaId: "v", pagoId: null })).toThrow(/subido/);
+    expect(() => rutaDocumento({ tipo: "soporte_pago", ventaId: "v", pagoId: "p" })).toThrow(/subido/);
   });
 });
