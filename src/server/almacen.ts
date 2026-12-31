@@ -84,6 +84,9 @@ export function almacenR2(cfg: { accountId: string; accessKeyId: string; secretA
   };
 }
 
+/** true si R2 está configurado; si no, se usa el disco (solo desarrollo). */
+export const hayR2 = () => { const e = process.env; return !!(e.R2_BUCKET && e.R2_ACCOUNT_ID && e.R2_ACCESS_KEY_ID && e.R2_SECRET_ACCESS_KEY); };
+
 let instancia: Almacen | undefined;
 
 /** R2 si hay `R2_BUCKET`; si no, disco `.almacen/`. */
