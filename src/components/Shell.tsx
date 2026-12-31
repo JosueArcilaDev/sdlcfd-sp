@@ -15,7 +15,6 @@ const authClient = createAuthClient();
 const NAV: { href: string; label: string; icon: string; permiso?: Accion }[] = [
   { href: "/inicio", label: "Inicio", icon: "M3 12l9-8 9 8M5 10v10h14V10" },
   { href: "/mapa", label: "Mapa de lotes", icon: "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15" },
-  { href: "/ventas/nueva", label: "Nueva promesa", icon: "M12 5v14M5 12h14", permiso: "vender" },
   { href: "/ventas", label: "Ventas y cartera", icon: "M4 19h16M7 16V9M12 16V5M17 16v-4" },
   { href: "/reportes/intereses", label: "Informe de intereses", icon: "M5 19L19 5M7.5 9a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM16.5 18a1.5 1.5 0 100-3 1.5 1.5 0 000 3z", permiso: "ventas.ver_todas" },
   { href: "/lotes", label: "Lotes", icon: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" },
@@ -55,8 +54,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [cambiando, startCambio] = useTransition();
-  // La tabla de amortización suelta (/simulador) vive dentro de Lotes.
-  const active = (href: string) => (href === "/inicio" ? path === "/inicio" : href === "/ventas" ? path === "/ventas" || (/^\/ventas\//.test(path) && path !== "/ventas/nueva") : href === "/lotes" ? path.startsWith("/lotes") || path.startsWith("/simulador") : path.startsWith(href));
+  // La tabla de amortización suelta (/simulador) y la nueva promesa (/ventas/nueva) se abren desde Lotes.
+  const active = (href: string) => (href === "/inicio" ? path === "/inicio" : href === "/ventas" ? path === "/ventas" || (/^\/ventas\//.test(path) && path !== "/ventas/nueva") : href === "/lotes" ? path.startsWith("/lotes") || path.startsWith("/simulador") || path === "/ventas/nueva" : path.startsWith(href));
 
   const elegirProyecto = (id: string) =>
     startCambio(async () => {
