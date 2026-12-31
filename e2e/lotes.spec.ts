@@ -13,6 +13,11 @@ test("desde Lotes: ficha con su tabla, promesa de los vendidos y nueva promesa d
   const menu = page.getByRole("navigation");
   // La tabla de amortización ya no es una entrada del menú: está dentro de Lotes.
   await expect(menu.getByRole("link", { name: "Tabla de amortización" })).toHaveCount(0);
+  // La nueva promesa tampoco: se crea desde el lote, ni en el menú ni en Ventas.
+  await expect(menu.getByRole("link", { name: "Nueva promesa" })).toHaveCount(0);
+  await page.goto("/ventas");
+  await expect(page.getByRole("main").getByRole("heading", { name: "Ventas y cartera" })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: /Nueva promesa/ })).toHaveCount(0);
 
   await page.goto("/lotes");
   const filas = page.locator("table tbody tr");
@@ -23,11 +28,12 @@ test("desde Lotes: ficha con su tabla, promesa de los vendidos y nueva promesa d
   const promesa = vendido.getByRole("link", { name: "Promesa", exact: true });
   await expect(promesa).toHaveAttribute("href", /^\/ventas\/[0-9a-f-]{36}\/promesa$/);
 
-  // Un lote disponible: «Nueva promesa» abre la venta con ese lote ya escogido.
+  // Un lote disponible: «Nueva promesa» abre la venta con ese lote ya escogido y el menú marca «Lotes».
   const disponible = filas.filter({ has: page.getByRole("link", { name: "Nueva promesa" }) }).first();
   const codigo = (await disponible.locator("td").first().innerText()).trim();
   await disponible.getByRole("link", { name: "Nueva promesa" }).click();
   await expect(page).toHaveURL(new RegExp(`/ventas/nueva\\?lote=${codigo}$`));
+  await expect(menu.getByRole("link", { name: "Lotes", exact: true })).toHaveAttribute("aria-current", "page");
   const [mz, n] = codigo.split("-");
   await expect(page.getByText(`Lote ${Number(n)} Manzana ${mz}`, { exact: true })).toBeVisible();
 

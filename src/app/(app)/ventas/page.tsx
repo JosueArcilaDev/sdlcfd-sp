@@ -36,7 +36,7 @@ export default function Ventas() {
 
   return (
     <>
-      <PageHeader title="Ventas y cartera" subtitle="Promesas de compraventa con su saldo y estado de pagos." actions={<Link href="/ventas/nueva" className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">+ Nueva promesa</Link>} />
+      <PageHeader title="Ventas y cartera" subtitle="Promesas de compraventa con su saldo y estado de pagos." />
 
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="Promesas" value={filas.length} />
